@@ -1,3 +1,69 @@
+ El usuario quiere que le repita el comando para instalar esta extensión pi antes de crear las pruebas E2E. Necesito revisar AGENTS.md para ver el comando correcto de instalación.
+
+ Según AGENTS.md, en la sección "Ciclo de prueba en vivo en pi":
+
+ Fase 0 — dev loop (sin reinstalar): instalar una vez por ruta local (pi NO copia, carga desde el repo — cada /reload toma el código recién editado):
+
+ ```bash
+   pi install /Users/efuentesp/development/softtek/psg/pi-extensions   # ruta absoluta del repo
+   # editar código → /reload dentro de pi → recargado
+ ```
+
+ Y el CWD actual es: /Users/efuentesp/development/softtek/psg/pi-extensions
+
+ Entonces el comando es:
+
+ ```bash
+   pi install /Users/efuentesp/development/softtek/psg/pi-extensions
+ ```
+
+ O también se puede usar ruta relativa:
+
+ ```bash
+   pi install .
+ ```
+
+ Voy a darle ambas opciones.
+
+ Según AGENTS.md, el comando para instalar esta extensión es:
+
+ ```bash
+   # Opción 1: Ruta absoluta (recomendada para dev)
+   pi install /Users/efuentesp/development/softtek/psg/pi-extensions
+
+   # Opción 2: Desde el directorio del proyecto
+   pi install .
+ ```
+
+ Notas importantes del ciclo de desarrollo:
+
+ 1. Instalación única: Pi NO copia los archivos, carga directamente desde el repo
+ 2. Hot reload: Después de editar código, dentro de pi ejecuta /reload y recarga el código sin reinstalar
+ 3. Verificación: Puedes verificar con pi list que aparezca instalado
+
+ Flujo completo para pruebas:
+
+ ```bash
+   # Terminal 1 - Instalar
+   cd /Users/efuentesp/development/softtek/psg/pi-extensions
+   pi install .
+
+   # Terminal 2 - Probar en sesión aislada (sin afectar tu sesión de trabajo actual)
+   pi -e ./pi-frida-enterprise --list-models    # verificar registro (pre-login: vacío es OK)
+   pi -e ./pi-frida-enterprise                   # sesión interactiva para login + pruebas
+
+   # Dentro de la sesión de pi:
+   /login frida-enterprise    # → pegar callback URL
+   /model                     # → verificar 4 modelos aparecen
+ ```
+
+ Para desinstalar:
+
+ ```bash
+   pi remove pi-extensions   # o la fuente exacta de `pi list`
+   # Dentro de pi: /reload
+ ```
+
 ## Pendientes de validación (requiere interacción del usuario)
 
 ### E2E completo con modelo frida activo (esta sesión o nueva)
