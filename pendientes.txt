@@ -1,0 +1,14 @@
+ Hallazgos corregidos durante el desarrollo: publish({persist}) exige Model[] completos (con provider y api no-opcional); refreshModels alimenta el runtime con el idToken de la credential (si no, el hook no inyectaba
+ identidad); dbg necesitaba crear ~/.pi/agent/logs/. También marqué como falso positivo el único hallazgo de seguridad (Firebase Web API key = identificador público por diseño).
+
+ Lo que falta (requiere tu interacción)
+
+ 1. /login real — solo tú puedes autenticar: instala y prueba en esta sesión siguiendo el ciclo del AGENTS.md:
+    ```
+      pi install /Users/efuentesp/development/softtek/psg/pi-extensions
+      → /reload → /login frida-enterprise → pegar URL de callback → /model
+    ```
+ 2. E2E multi-turno con tools (valida Errata-13 en la cadena real) y /compact.
+ 3. Tests live opt-in (FRIDA_ENTERPRISE_LIVE=1) una vez exista credential.
+
+ Mientras haces el login, puedo vigilar ~/.pi/agent/logs/frida-enterprise-debug.log en tiempo real para diagnosticar cualquier paso que falle.
