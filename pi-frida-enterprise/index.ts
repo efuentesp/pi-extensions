@@ -24,13 +24,20 @@ import {
 	fetchFridaEnterpriseModels,
 	buildFallbackCatalog,
 } from "./catalog";
+import { EFFECTIVE_CONTEXT_CEILING } from "./adapter";
 import { createFridaEnterpriseRuntime, dbg } from "./runtime";
 import { createFridaEnterpriseHooks } from "./hooks";
+import { installGatewayFetchInterceptor } from "./gateway-fetch";
 
 export default function fridaEnterpriseExtension(pi: ExtensionAPI) {
 	// Semilla VERIFIED (32): garantiza el gate por payload.model ANTES del
 	// primer refreshModels exitoso. UNA instancia para oauth+hooks.
 	const runtime = createFridaEnterpriseRuntime(VERIFIED_MODEL_IDS);
+
+	// Caminos LLM SIN before_provider_request (compactación de pi 0.84.2
+	// arma options sin onPayload → payload crudo → 422 Errata-2): el
+	// interceptor de fetch cubre todo lo que sale hacia el gateway.
+	installGatewayFetchInterceptor(runtime);
 
 	pi.registerProvider(FRIDA_ENTERPRISE_PROVIDER, {
 		name: FRIDA_ENTERPRISE_PROVIDER_DISPLAY,
@@ -58,6 +65,8 @@ export default function fridaEnterpriseExtension(pi: ExtensionAPI) {
 				credential?.envVars?.COMPATIBLE_API_URL ??
 				""
 			).replace(/\/$/, "");
+			// La raíz alimenta el interceptor de fetch (gate por URL exacta).
+			if (rootUrl) runtime.rememberGatewayRoot(rootUrl);
 			// Errata-4: el SDK de OpenAI (openai-completions/responses) NO
 			// antepone /v1 — el baseUrl por modelo debe incluirlo.
 			const baseUrl = rootUrl ? `${rootUrl}/v1` : "";
@@ -67,20 +76,26 @@ export default function fridaEnterpriseExtension(pi: ExtensionAPI) {
 				// primero el catálogo persistido, luego el fallback medido.
 				const stored = context?.stored;
 				if (stored?.models?.length) {
-					runtime.rememberCatalogModels(
-						stored.models.map((m: any) => m.id),
+					runtime.rememberCatalogModels(stored.models.map((m: any) => m.id));
+					dbg(
+						`refreshModels: ${stored.models.length} modelos RESTAURADOS del store`,
 					);
-					dbg(`refreshModels: ${stored.models.length} modelos RESTAURADOS del store`);
-					return stored.models.map((m: any) => ({ ...m }));
+					// Clamp también al restaurar: stores previos al fix persistieron
+					// contextos anunciados (1M) que el upstream no honra.
+					return stored.models.map((m: any) => ({
+						...m,
+						contextWindow: Math.min(
+							m.contextWindow ?? EFFECTIVE_CONTEXT_CEILING,
+							EFFECTIVE_CONTEXT_CEILING,
+						),
+					}));
 				}
 				const fallback = buildFallbackCatalog(credential?.envVars ?? {});
 				runtime.rememberCatalogModels(fallback.map((m) => m.id));
 				dbg(`refreshModels: FALLBACK ${fallback.length} modelos (sin red/store)`);
 				// Sin raíz conocida NO fijamos baseUrl (un "" pisaría el baseUrl
 				// placeholder del provider); con raíz sí, con /v1 (Errata-4).
-				return fallback.map((m) =>
-					baseUrl ? { ...m, baseUrl } : { ...m },
-				);
+				return fallback.map((m) => (baseUrl ? { ...m, baseUrl } : { ...m }));
 			}
 
 			const models = await fetchFridaEnterpriseModels(
@@ -102,7 +117,9 @@ export default function fridaEnterpriseExtension(pi: ExtensionAPI) {
 					persist: { models: out, checkedAt: Date.now() },
 				});
 			} catch (e: any) {
-				dbg(`refreshModels: publish falló (${String(e?.message ?? e).slice(0, 60)})`);
+				dbg(
+					`refreshModels: publish falló (${String(e?.message ?? e).slice(0, 60)})`,
+				);
 			}
 			dbg(`refreshModels: ${out.length} modelos del catálogo (persistidos)`);
 			return out;

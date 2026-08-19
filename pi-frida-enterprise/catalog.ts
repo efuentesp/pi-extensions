@@ -126,10 +126,12 @@ export async function fetchFridaEnterpriseModels(
 			return b.contextWindow - a.contextWindow || a.id.localeCompare(b.id);
 		});
 	dbg(
-		`catálogo: ${list.length} brutos → ${out.length} verificados · ⭐ ${out
-			.filter((m) => isSuggested(m.id))
-			.map((m) => m.id)
-			.join(", ") || "—"} · primero: ${out[0]?.name ?? "—"}`,
+		`catálogo: ${list.length} brutos → ${out.length} verificados · ⭐ ${
+			out
+				.filter((m) => isSuggested(m.id))
+				.map((m) => m.id)
+				.join(", ") || "—"
+		} · primero: ${out[0]?.name ?? "—"}`,
 	);
 	return out;
 }
@@ -140,22 +142,22 @@ export async function fetchFridaEnterpriseModels(
 const FALLBACK_SELECTED: FridaEnterpriseModelConfig[] = [
 	{
 		id: "DEMETER-BLOOM",
-		name: "⭐ DEMETER-BLOOM (responses, grande 1M)",
+		name: "⭐ DEMETER-BLOOM (responses, mediano 200k)",
 		api: "openai-responses",
 		reasoning: true,
 		input: ["text", "image"],
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-		contextWindow: 1_000_000,
+		contextWindow: 200_000,
 		maxTokens: 128_000,
 	},
 	{
 		id: "TITAN-CROWN",
-		name: "⭐ TITAN-CROWN (responses, mediano 400k)",
+		name: "⭐ TITAN-CROWN (responses, mediano 200k)",
 		api: "openai-responses",
 		reasoning: true,
 		input: ["text", "image"],
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-		contextWindow: 400_000,
+		contextWindow: 200_000,
 		maxTokens: 128_000,
 	},
 	{
@@ -175,7 +177,7 @@ const FALLBACK_SELECTED: FridaEnterpriseModelConfig[] = [
 		reasoning: true,
 		input: ["text", "image"],
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-		contextWindow: 1_000_000,
+		contextWindow: 200_000,
 		maxTokens: 128_000,
 	},
 ];

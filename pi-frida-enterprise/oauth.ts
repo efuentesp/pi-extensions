@@ -10,7 +10,10 @@
 // espera CRUDO. Validado en vivo contra el gateway real.
 
 import { createHash, randomBytes } from "node:crypto";
-import type { OAuthCredentials, OAuthLoginCallbacks } from "@earendil-works/pi-ai";
+import type {
+	OAuthCredentials,
+	OAuthLoginCallbacks,
+} from "@earendil-works/pi-ai";
 import { identityFromToken } from "./adapter";
 import { dbg, type FridaEnterpriseRuntime } from "./runtime";
 
@@ -268,17 +271,12 @@ export function buildFridaEnterpriseOAuth(runtime: FridaEnterpriseRuntime) {
 				callbacks.signal,
 			);
 			if (!customToken) {
-				throw new Error(
-					"El servidor de autenticación no devolvió custom_token.",
-				);
+				throw new Error("El servidor de autenticación no devolvió custom_token.");
 			}
 
 			throwIfAborted(callbacks.signal);
 			callbacks.onProgress?.("Creando sesión…");
-			const session = await signInWithCustomToken(
-				customToken,
-				callbacks.signal,
-			);
+			const session = await signInWithCustomToken(customToken, callbacks.signal);
 
 			callbacks.onProgress?.("Obteniendo configuración del gateway…");
 			let envVars: FridaEnvVars = {};
@@ -293,7 +291,11 @@ export function buildFridaEnterpriseOAuth(runtime: FridaEnterpriseRuntime) {
 			// La identidad queda disponible ya: el primer request del usuario
 			// no depende del orden getApiKey→onPayload.
 			runtime.rememberToken(session.idToken);
-			dbg(`login OK (${session.refreshToken.slice(0, 6)}… env=${Object.keys(envVars).join("|") || "—"})`);
+			if (envVars.COMPATIBLE_API_URL)
+				runtime.rememberGatewayRoot(envVars.COMPATIBLE_API_URL);
+			dbg(
+				`login OK (${session.refreshToken.slice(0, 6)}… env=${Object.keys(envVars).join("|") || "—"})`,
+			);
 
 			return {
 				access: session.idToken,
@@ -321,6 +323,7 @@ export function buildFridaEnterpriseOAuth(runtime: FridaEnterpriseRuntime) {
 				}
 			}
 			runtime.rememberToken(session.idToken);
+			if (compatibleApiUrl) runtime.rememberGatewayRoot(compatibleApiUrl);
 			dbg("token refrescado");
 			return {
 				...credentials,

@@ -37,6 +37,11 @@ export interface FridaEnterpriseRuntime {
 	rememberToken(idToken: string): void;
 	/** Identidad decodificada del último token recordado. */
 	getIdentity(): FridaIdentity;
+	/** Raíz del gateway (COMPATIBLE_API_URL, sin /v1) — la usa el
+	 *  interceptor de fetch para gatear por URL. */
+	rememberGatewayRoot(rootUrl: string): void;
+	/** Raíz conocida o undefined (pre-login). */
+	getGatewayRoot(): string | undefined;
 	/** IDs de modelos Frida conocidos (catálogo vivo, store o fallback). */
 	rememberCatalogModels(ids: Iterable<string>): void;
 	/** ¿El modelo pertenece a Frida Enterprise? (gate por payload.model) */
@@ -49,6 +54,7 @@ export function createFridaEnterpriseRuntime(
 	seedIds?: Iterable<string>,
 ): FridaEnterpriseRuntime {
 	let identity: FridaIdentity = {};
+	let gatewayRoot: string | undefined;
 	const modelIds = new Set<string>(seedIds ?? []);
 	return {
 		rememberToken(idToken: string): void {
@@ -67,6 +73,16 @@ export function createFridaEnterpriseRuntime(
 		},
 		getIdentity(): FridaIdentity {
 			return identity;
+		},
+		rememberGatewayRoot(rootUrl: string): void {
+			const normalized = rootUrl.replace(/\/+$/, "");
+			if (normalized && normalized !== gatewayRoot) {
+				gatewayRoot = normalized;
+				dbg(`raíz del gateway recordada (${normalized})`);
+			}
+		},
+		getGatewayRoot(): string | undefined {
+			return gatewayRoot;
 		},
 		rememberCatalogModels(ids: Iterable<string>): void {
 			for (const id of ids) modelIds.add(id);

@@ -1,14 +1,78 @@
- Hallazgos corregidos durante el desarrollo: publish({persist}) exige Model[] completos (con provider y api no-opcional); refreshModels alimenta el runtime con el idToken de la credential (si no, el hook no inyectaba
- identidad); dbg necesitaba crear ~/.pi/agent/logs/. También marqué como falso positivo el único hallazgo de seguridad (Firebase Web API key = identificador público por diseño).
+## Pendientes de validación (requiere interacción del usuario)
 
- Lo que falta (requiere tu interacción)
+### E2E completo con modelo frida activo (esta sesión o nueva)
 
- 1. /login real — solo tú puedes autenticar: instala y prueba en esta sesión siguiendo el ciclo del AGENTS.md:
-    ```
-      pi install /Users/efuentesp/development/softtek/psg/pi-extensions
-      → /reload → /login frida-enterprise → pegar URL de callback → /model
-    ```
- 2. E2E multi-turno con tools (valida Errata-13 en la cadena real) y /compact.
- 3. Tests live opt-in (FRIDA_ENTERPRISE_LIVE=1) una vez exista credential.
+En tu sesión de pi (la que tiene contexto ~155k con glm-5.3 AHORA ya funciona con frida tras el `/reload`):
 
- Mientras haces el login, puedo vigilar ~/.pi/agent/logs/frida-enterprise-debug.log en tiempo real para diagnosticar cualquier paso que falle.
+```bash
+/reload                              # recarga la extensión con los fixes
+/model                               # selecciona frida-enterprise/DEMETER-BLOOM
+# envía 2-3 prompts (valida el loop normal: identidad + erratas OK)
+/compact                             # valida que la compactación YA funciona
+                                     # (interceptor de fetch inyecta user_id)
+```
+
+**Esperado tras `/reload`:**
+- Status bar muestra `x/200k` (contexto clampeado; el 1M falso ya no engaña a pi).
+- El primer prompt con frida responde OK (identidad inyectada vía hook).
+- `/compact` FUNCIONA sin 422 (interceptor cubre el camino sin onPayload).
+- Debug log `~/.pi/agent/logs/frida-enterprise-debug.log` confirma:
+  - "interceptor de fetch instalado" (1 vez en la factory).
+  - "payload: identidad inyectada" por cada request del loop.
+  - "fetch-interceptor: identidad inyectada ... camino sin hook (compactación)" si `/compact` corrió.
+
+### Tests live opt-in (cuando quieras — requieren credential real)
+
+```bash
+FRIDA_ENTERPRISE_LIVE=1 npx vitest run pi-frida-enterprise/test/*.live.test.ts
+```
+
+(Aún no existen tests `*.live.test.ts` — los escribiríamos si necesitas validación automatizada de multi-turno con tools + /compact vía la matriz live. Por ahora el E2E manual arriba cubre el smoke necesario.)
+
+---
+
+## Fixes aplicados (2026-08-19, commit siguiente)
+
+### 1. Interceptor de fetch para compactación (task #10)
+
+**Problema:** pi 0.84.2 construye las opciones de compactación (`createSummarizationOptions`) SIN `onPayload` → la request de resumen salta `before_provider_request` → llega cruda al gateway → **422 sin body** (Errata-2: `user_id`/`email` obligatorios).
+
+**Fix:** `gateway-fetch.ts` — wrapper de `globalThis.fetch` instalado en la factory. El SDK de OpenAI construye su cliente POR REQUEST leyendo `globalThis.fetch` → el wrapper ve TODAS las requests (loop normal + compactación). Gate estricto: URL raíz del gateway + modelo en whitelist + sin `user_id` ya presente → aplica `buildFridaPayload` (inyecta identidad + traduce erratas completas). Idempotente con el hook del loop normal (si `user_id` existe → pasa intacto). Estado en `globalThis` para sobrevivir re-evaluación del módulo en `/reload`.
+
+**Workaround removible** (como Errata-13): cuando pi upstream corrija el gap (propague `onPayload` a `createSummarizationOptions`), el interceptor puede retirarse (o mantenerse como defensa en profundidad — nunca rompe nada).
+
+### 2. Clamp de contextWindow a 200k efectivos (task #11)
+
+**Problema:** el gateway anuncia `context_window_tokens: 1_000_000` (DEMETER-BLOOM) / `400_000` (TITAN-CROWN) pero el upstream rechaza `>200000` tokens con **400 "prompt is too long: 243044 tokens > 200000 maximum"** (Anthropic real). Pi confía en el anuncio → NO compacta a tiempo → overflow → 400 → la recuperación intenta compactar con el MISMO contexto oversized → 422.
+
+**Fix:** `adapter.ts` exporta `EFFECTIVE_CONTEXT_CEILING = 200_000` y clampea en `toProviderModel`: `contextWindow = Math.min(anunciado, 200k)`. También aplicado en `catalog.ts` (FALLBACK_SELECTED) y `index.ts` (restore del store offline — sanea stores previos persistidos con 1M). Pi ahora muestra `x/200k` en status bar y compacta ANTES de desbordar. Nombres honestos: "mediano 200k" en lugar de "grande 1M".
+
+**Removible** si el gateway empieza a reportar límites reales (o expone metadatos del upstream).
+
+---
+
+## Issue pendiente para pi upstream
+
+**createSummarizationOptions debe propagar onPayload/transformHeaders**
+
+El `createSummarizationOptions` de `compaction.js` (pi 0.84.2) construye `{maxTokens, signal, apiKey, headers, env, [reasoning]}` — SIN `onPayload` ni `transformHeaders`. Esto hace que la compactación (y branch-summary) salten los hooks de extensiones (`before_provider_request` / `before_provider_headers`), rompiendo providers que requieren transformación obligatoria del payload (p.ej. Frida Enterprise: inyección de `user_id`/`email` → 422 si faltan).
+
+**Workaround actual:** interceptor de `globalThis.fetch` (gate por URL + modelo). Funciona porque el SDK OpenAI lee `fetch` global por request.
+
+**Fix propuesto:** `createSummarizationOptions(model, maxTokens, apiKey, headers, env, signal, thinkingLevel, onPayload?, transformHeaders?)` — heredar del `agent.config` en el caller (`compact` / `generateBranchSummary`).
+
+**Archivo:** `pi-coding-agent/dist/core/compaction/compaction.js`, función `createSummarizationOptions` (línea ~426 en 0.84.2).
+
+(Si quieres, puedo preparar el issue completo en inglés con snippet de código para que lo envíes a https://github.com/earendil-works/pi/issues.)
+
+---
+
+## Siguiente validación recomendada
+
+Tras el `/reload` exitoso en tu sesión, probar un **segundo turno con tools** (valida Errata-13: `output_text`→`input_text`, items `reasoning` descartados). Por ejemplo:
+
+```
+Usa bash para listar los archivos .ts de pi-frida-enterprise (un comando simple).
+```
+
+El modelo llamará una tool, recibirás resultado, y el SEGUNDO turno (tu reply o su continuación) ejercita el multi-turn del gateway. Si el workaround de Errata-13 falla, el segundo turno muere en 500. Logs mostrarán `shape=input[...,assistant(output_text)×2,...]` (output_text convertido).

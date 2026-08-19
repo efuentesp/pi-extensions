@@ -74,12 +74,19 @@ describe("fetchFridaEnterpriseModels", () => {
 			"MIDAS-GOLD",
 			"model-router",
 		]);
-		// Orden por clase: grande → mediano → compacto → meta
+		// Orden por clase: mediano (clamp 200k) → compacto → meta.
+		// ⭐ DEMETER abre por id asc dentro de su clase.
 		expect(models[0].name).toContain("⭐");
-		expect(models[0].name).toContain("grande");
+		expect(models[0].name).toContain("mediano");
 		expect(models[1].name).toContain("mediano");
 		expect(models[2].name).toContain("compacto");
 		expect(models[3].id).toBe("model-router");
+		// Clamp del contexto anunciado a 200k EFECTIVOS (el upstream rechaza
+		// >200000 aunque el gateway anuncie 1M/400k — incidente 2026-08-19).
+		expect(models[0].contextWindow).toBe(200_000);
+		expect(models[1].contextWindow).toBe(200_000);
+		expect(models[2].contextWindow).toBe(128_000);
+		expect(models[3].contextWindow).toBe(200_000); // default sin anuncio
 		// baseUrl por modelo = raíz + /v1 (Errata-4)
 		for (const m of models) {
 			expect(m.baseUrl).toBe("https://gw.example.com/v1");
@@ -121,6 +128,26 @@ describe("fetchFridaEnterpriseModels", () => {
 			fetchFridaEnterpriseModels("https://g", "t", c.signal),
 		).rejects.toThrow(/abort/i);
 	});
+
+	it("clampea contextos anunciados absurdos al tope efectivo", async () => {
+		vi.stubGlobal("fetch", async () =>
+			jsonResponse({
+				data: [
+					{
+						id: "MIDAS-GOLD",
+						capabilities: ["chat", "responses"],
+						context_window_tokens: 10_000_000,
+					},
+				],
+			}),
+		);
+		const models = await fetchFridaEnterpriseModels(
+			"https://g",
+			"t",
+			new AbortController().signal,
+		);
+		expect(models[0].contextWindow).toBe(200_000);
+	});
 });
 
 describe("listas blancas", () => {
@@ -148,6 +175,10 @@ describe("buildFallbackCatalog", () => {
 			expect(m.api).toBe("openai-responses");
 			expect(m.baseUrl).toBeUndefined(); // el llamador lo añade si conoce la raíz
 		}
+		// Metadatos medidos con clamp efectivo 200k
+		expect(models.map((m) => m.contextWindow)).toEqual([
+			200_000, 200_000, 128_000, 200_000,
+		]);
 	});
 
 	it("sin envVars (pre-login): vacío", () => {

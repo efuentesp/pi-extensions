@@ -21,9 +21,7 @@ export interface FridaIdentity {
 
 /** Claims del payload de un JWT SIN verificar firma (el gateway la valida).
  *  user_id es el claim propietario de Frida; sub es el estándar Firebase. */
-export function identityFromToken(
-	idToken: string,
-): FridaIdentity | undefined {
+export function identityFromToken(idToken: string): FridaIdentity | undefined {
 	try {
 		const part = String(idToken ?? "").split(".")[1];
 		if (!part) return undefined;
@@ -36,8 +34,7 @@ export function identityFromToken(
 				: typeof claims?.sub === "string"
 					? claims.sub
 					: undefined;
-		const email =
-			typeof claims?.email === "string" ? claims.email : undefined;
+		const email = typeof claims?.email === "string" ? claims.email : undefined;
 		if (user_id === undefined && email === undefined) return undefined;
 		return { user_id, email };
 	} catch {
@@ -210,8 +207,12 @@ export function payloadShapeTag(
 						// content-types de un message (sólo el primero, basta para diagnosticar)
 						let suffix = "";
 						const c = o.content;
-						if (Array.isArray(c) && c[0] && typeof c[0] === "object" &&
-							typeof (c[0] as any).type === "string") {
+						if (
+							Array.isArray(c) &&
+							c[0] &&
+							typeof c[0] === "object" &&
+							typeof (c[0] as any).type === "string"
+						) {
 							suffix = `(${(c[0] as any).type})`;
 						}
 						if (o.role === "assistant" && Array.isArray(o.tool_calls)) {
@@ -323,11 +324,19 @@ export function modelClass(id: string, contextWindow: number): string {
  *  con effort high. DEMETER-BLOOM (grande, 686 reasoning_tokens),
  *  TITAN-CROWN (mediano, 721) y MIDAS-GOLD (compacto, 805). */
 export function isSuggested(id: string): boolean {
-	return (
-		id === "DEMETER-BLOOM" ||
-		id === "TITAN-CROWN" ||
-		id === "MIDAS-GOLD"
-	);
+	return id === "DEMETER-BLOOM" || id === "TITAN-CROWN" || id === "MIDAS-GOLD";
+}
+
+/** Tope EFECTIVO de contexto del gateway: los upstream (Anthropic…)
+ *  rechazan prompts >200k tokens aunque el gateway anuncie 1M/400k
+ *  (incidente 2026-08-19: "prompt is too long: 243044 > 200000 maximum").
+ *  Anunciarlo sin clamp hace que pi NO compacte a tiempo → 400 → y la
+ *  recuperación muere en el 422 de compactación. Removible si el gateway
+ *  empieza a honrar los contextos anunciados (o expone el real). */
+export const EFFECTIVE_CONTEXT_CEILING = 200_000;
+
+function clampContextWindow(announced: number): number {
+	return Math.min(announced, EFFECTIVE_CONTEXT_CEILING);
 }
 
 /** Entrada cruda de /v1/models → config lista para pi-ai, con
@@ -345,7 +354,7 @@ export function toProviderModel(
 	const api = apiForCapabilities(caps)!;
 	const contextWindow =
 		typeof (raw as any).context_window_tokens === "number"
-			? (raw as any).context_window_tokens
+			? clampContextWindow((raw as any).context_window_tokens)
 			: DEFAULT_CONTEXT_WINDOW;
 	// Anotaciones del selector: capability responses + clase de tamaño con
 	// contexto humano. ⭐ prefija al sugerido de su clase de tamaño.
@@ -409,7 +418,8 @@ export interface FridaTranslatedResponse {
 }
 
 function parseToolArguments(value: unknown): Record<string, unknown> {
-	if (value && typeof value === "object") return value as Record<string, unknown>;
+	if (value && typeof value === "object")
+		return value as Record<string, unknown>;
 	if (typeof value === "string") {
 		try {
 			const parsed = JSON.parse(value);
@@ -421,9 +431,16 @@ function parseToolArguments(value: unknown): Record<string, unknown> {
 	return {};
 }
 
-function mapFinishReason(reason: unknown): FridaTranslatedResponse["finishReason"] {
+function mapFinishReason(
+	reason: unknown,
+): FridaTranslatedResponse["finishReason"] {
 	if (reason === "tool_calls" || reason === "function_call") return "toolUse";
-	if (reason === "length" || reason === "max_tokens" || reason === "max_output_tokens") return "length";
+	if (
+		reason === "length" ||
+		reason === "max_tokens" ||
+		reason === "max_output_tokens"
+	)
+		return "length";
 	if (reason === "stop" || reason === "end" || reason == null) return "stop";
 	return "error";
 }
@@ -433,7 +450,9 @@ function mapFinishReason(reason: unknown): FridaTranslatedResponse["finishReason
 export function translateFridaResponse(response: any): FridaTranslatedResponse {
 	const choice = response?.choices?.[0] ?? {};
 	const message = choice.message ?? {};
-	const rawToolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+	const rawToolCalls = Array.isArray(message.tool_calls)
+		? message.tool_calls
+		: [];
 	const toolCalls = rawToolCalls.map((call: any) => ({
 		id: call?.id,
 		name: call?.function?.name,
@@ -520,7 +539,8 @@ export function classifyGatewayError(
 	if (status === 422 && /user_id|email/i.test(text))
 		return {
 			kind: "identity",
-			hint: "El gateway no recibió user_id/email: reinicia sesión (/login frida-enterprise)",
+			hint:
+				"El gateway no recibió user_id/email: reinicia sesión (/login frida-enterprise)",
 		};
 	if (status === 502 || /not available for chat/i.test(text))
 		return {

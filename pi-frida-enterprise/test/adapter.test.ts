@@ -291,7 +291,7 @@ describe("toProviderModel", () => {
 			},
 			root,
 		)!;
-		expect(m2.contextWindow).toBe(400_000);
+		expect(m2.contextWindow).toBe(200_000); // clamp: el anunciado (400k) NO es real
 		expect(m2.maxTokens).toBe(8_192);
 	});
 
@@ -316,7 +316,10 @@ describe("toProviderModel", () => {
 			root,
 		)!;
 		expect(m.name).toContain("⭐");
-		expect(m.name).toContain("grande");
+		// Con el clamp a 200k efectivos, 1M anunciado → mediano (nunca
+		// "grande": anunciarlo sin honrarlo fue lo que rompió el 2026-08-19).
+		expect(m.name).toContain("mediano");
+		expect(m.name).not.toContain("1M");
 	});
 });
 
