@@ -1,81 +1,69 @@
 # pi-extensions
 
-Extensiones **nativas de [pi](https://github.com/earendil-works/pi)**. Ver `AGENTS.md` para la guía completa del proyecto.
+Colección de **extensiones nativas de
+[pi](https://github.com/earendil-works/pi)**. El repo es UN paquete pi que agrupa
+N extensiones; `pi install` instala la colección completa y `pi config` permite
+activar/desactivar extensiones individuales por máquina.
 
-## pi-frida-enterprise
+Convenciones compartidas del repo: [`AGENTS.md`](./AGENTS.md).
 
-Proveedor corporativo **Frida Enterprise** para pi: SSO de Frida Platform +
-gateway LLM "Compatible API" (OpenAI-compatible).
+## Extensiones
 
-### Instalación
+| Extensión | Qué hace | Guía |
+| --- | --- | --- |
+| [`pi-frida-enterprise/`](./pi-frida-enterprise) | Proveedor corporativo Frida Enterprise: SSO de Frida Platform + gateway LLM "Compatible API" | [`pi-frida-enterprise/AGENTS.md`](./pi-frida-enterprise/AGENTS.md) |
 
-#### Desde GitHub (producción)
-
-```bash
-pi install git:github.com/efuentesp/pi-extensions
-```
-
-#### Desde ruta local (desarrollo)
+## Instalación (colección completa)
 
 ```bash
-# Pi NO copia los archivos, carga directamente desde el repo
-# /reload dentro de pi toma los cambios al editar código
+# Desde GitHub (producción). El repo es PRIVADO → forma SSH, requiere clave
+# SSH del nuevo equipo registrada en tu cuenta de GitHub:
+pi install git:git@github.com:efuentesp/pi-extensions
+# (si el equipo ya resuelve credenciales HTTPS de GitHub — gh auth, credential
+#  helper — también sirve la forma corta: pi install git:github.com/efuentesp/pi-extensions)
+
+# Desde ruta local (desarrollo — pi NO copia, carga del repo; /reload toma cambios):
 pi install /ruta/absoluta/a/pi-extensions
+
+# Probar una sola extensión sin instalar (sesión temporal):
+pi -e ./pi-frida-enterprise
 ```
 
-#### Actualizar a la última versión
+### En otro equipo (checklist)
+
+1. `pi` instalado (>= 0.84.2) y clave SSH del equipo registrada en GitHub
+   (Settings → SSH keys), dado que el repo es privado.
+2. `pi install git:git@github.com:efuentesp/pi-extensions` — instala la colección
+   completa. La instalación es a nivel usuario (`~/.pi/agent/git/`), sirve para
+   todas las sesiones y proyectos.
+3. Verificar: `pi list` debe mostrar la fuente.
+4. Las sesiones NUEVAS ya cargan las extensiones; en sesiones ya abiertas: `/reload`.
+5. Si vas a usar frida-enterprise: `/login frida-enterprise` una vez por usuario
+   (las demás extensiones no requieren login).
+
+### Actualizar / desinstalar
 
 ```bash
-# Reinstalar (pull automático)
-pi install git:github.com/efuentesp/pi-extensions
-
-# Dentro de cualquier sesión de pi activa:
-/reload
+pi update --extensions       # actualizar paquetes instalados (pull de git)
+pi remove <fuente>           # desinstalar; la fuente exacta la muestra `pi list`
+/reload                      # en sesiones abiertas
 ```
 
-**Nota:** La instalación es a nivel usuario (`~/.pi/agent/`), no por sesión.
-Si ya tienes otras sesiones de pi corriendo, solo ejecuta `/reload` en cada una.
-
-### Uso
-
-1. `/login frida-enterprise` → abre el SSO en el navegador → al terminar, copia la
-   URL de la barra de direcciones (`…/redirect?…code=…` o `vscode://…?code=…`) y
-   pégala en el prompt de pi.
-2. `/model` (Ctrl+P) → aparecen los modelos curados del gateway
-   (⭐ DEMETER-BLOOM, TITAN-CROWN, MIDAS-GOLD y model-router).
-3. Sesión ~1h; el token rota solo. Al expirar (401): re-ejecuta el login.
-
-**Credential persistente:** Una vez hecho el `/login`, la credential se guarda en
-`~/.pi/agent/auth.json` y sirve para TODAS las sesiones de pi en tu usuario
-(incluidas sesiones headless: `pi -m frida-enterprise/... -p "..."`)
-
-### Desarrollo
+## Desarrollo
 
 ```bash
 npm install
-npm run typecheck        # tsc --noEmit
-npm test                 # 73 tests deterministas (sin red)
-npm run test:live        # opt-in: requiere credential real (~/.pi/agent/auth.json)
-pi -e ./pi-frida-enterprise --list-models   # smoke de carga
+npm run typecheck        # tsc --noEmit (globs pi-*/)
+npm test                 # vitest: tests de TODAS las extensiones (globs pi-*/test/)
 ```
 
-**Validación E2E:**
+Cada extensión tiene su propio `AGENTS.md` (contrato técnico, erratas del gateway,
+workarounds) y su `README.md` (instalación y uso). Tests live son opt-in por
+extensión (p.ej. `FRIDA_ENTERPRISE_LIVE=1` para frida).
 
-- `pi-frida-enterprise/test/e2e-tui.manual.md` — Procedimiento de validación manual en pi TUI (6 pasos + troubleshooting)
-- `VALIDACION-E2E.md` — Reporte ejecutivo de validación (73 unit tests, 5/8 live tests)
+### Agregar una extensión nueva
 
-Log de diagnóstico: `~/.pi/agent/logs/frida-enterprise-debug.log`.
-
-### Desinstalar
-
-```bash
-pi remove git:github.com/efuentesp/pi-extensions
-# o para instalación local:
-# pi remove pi-extensions
-
-# Dentro de pi:
-/reload
-
-# (Opcional) Purgar credential:
-# Edita ~/.pi/agent/auth.json y elimina la entrada "frida-enterprise"
-```
+1. Crear el directorio `pi-<nombre>/` con `index.ts` (factory), módulos y `test/`.
+2. Agregar `"./pi-<nombre>"` al array `pi.extensions` en `package.json`.
+3. Nada más: `tsconfig.json` y `vitest.config.ts` usan globs `pi-*/` y la cubren
+   automáticamente. Ver convenciones en [`AGENTS.md`](./AGENTS.md).

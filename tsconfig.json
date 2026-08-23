@@ -12,6 +12,6 @@
 		"forceConsistentCasingInFileNames": true,
 		"verbatimModuleSyntax": false
 	},
-	"include": ["pi-frida-enterprise/**/*.ts"],
+	"include": ["pi-*/**/*.ts"],
 	"exclude": ["node_modules"]
 }

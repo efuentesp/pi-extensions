@@ -2,7 +2,7 @@
   "name": "pi-extensions",
   "version": "0.1.0",
   "private": true,
-  "description": "Extensiones pi nativas: frida-enterprise (SSO Frida Platform + gateway Compatible API)",
+  "description": "Colección de extensiones pi nativas (ver README por extensión)",
   "keywords": [
     "pi-package"
   ],

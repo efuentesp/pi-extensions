@@ -3,7 +3,7 @@
 // proyecto y el linter standalone no dependen de los .d.ts de vite).
 export default {
 	test: {
-		include: ["pi-frida-enterprise/test/**/*.test.ts"],
+		include: ["pi-*/test/**/*.test.ts"],
 		// Los live tests (FRIDA_ENTERPRISE_LIVE=1) se auto-saltan sin la env.
 		testTimeout: 60_000,
 	},
