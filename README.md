@@ -12,6 +12,7 @@ Convenciones compartidas del repo: [`AGENTS.md`](./AGENTS.md).
 | Extensión | Qué hace | Guía |
 | --- | --- | --- |
 | [`pi-frida-enterprise/`](./pi-frida-enterprise) | Proveedor corporativo Frida Enterprise: SSO de Frida Platform + gateway LLM "Compatible API" | [`pi-frida-enterprise/AGENTS.md`](./pi-frida-enterprise/AGENTS.md) |
+| [`pi-frida-devengine/`](./pi-frida-devengine) | Gateway corporativo Softtek DevEngine (mywork) como provider de API key, con login interactivo y catálogo dinámico | [`pi-frida-devengine/AGENTS.md`](./pi-frida-devengine/AGENTS.md) |
 
 ## Instalación (colección completa)
 

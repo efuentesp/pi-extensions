@@ -20,7 +20,15 @@ guía técnica.
 5. **Una extensión = un directorio `pi-<nombre>/`** con: `index.ts` (factory),
    módulos propios, `AGENTS.md` (guía técnica y contrato), `README.md`
    (instalación y uso) y `test/`.
-6. **Alta de una extensión**: crear el directorio + agregar el entry en
+6. **Imports de pi-ai SOLO desde módulos mapeados por el loader**: `@earendil-works/pi-ai`
+   (raíz), `/compat`, `/oauth`, `/providers/all`, y lo demás permitido
+   (`@earendil-works/pi-coding-agent`, `typebox*`, `node:*`). Los subpaths
+   `/api/*` NO están mapeados → la extensión falla al cargar
+   silenciosamente. Preferir `/compat` cuando se necesite `openAICompletionsApi()`
+   o similares: es la única ruta que pasa typecheck local Y runtime (pi mapea
+   raíz y `/compat` al mismo entrypoint compat; ver AGENTS.md de
+   pi-frida-devengine §Decisiones para el detalle).
+7. **Alta de una extensión**: crear el directorio + agregar el entry en
    `pi.extensions` (package.json raíz). Los globs `pi-*/` de `tsconfig.json` y
    `vitest.config.ts` la cubren automáticamente — nada más se toca en la raíz.
 
@@ -40,6 +48,7 @@ Verificación antes de dar por terminado cualquier cambio: `npm run typecheck` +
 | Extensión | Descripción |
 | --- | --- |
 | [`pi-frida-enterprise/`](./pi-frida-enterprise) | Proveedor corporativo Frida Enterprise: SSO Frida Platform + gateway LLM "Compatible API". Contrato del gateway, erratas y workarounds en su [`AGENTS.md`](./pi-frida-enterprise/AGENTS.md). |
+| [`pi-frida-devengine/`](./pi-frida-devengine) | Gateway corporativo Softtek DevEngine como provider de API key (`/login` interactivo, renovable al vencer, catálogo dinámico `GET /models`). Contrato del gateway en su [`AGENTS.md`](./pi-frida-devengine/AGENTS.md). |
 
 **Ciclo de prueba en vivo:** ver la sección correspondiente en el AGENTS.md de cada
 extensión (patrón común: instalar por ruta local → probar en proceso hijo con

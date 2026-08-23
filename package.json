@@ -8,7 +8,8 @@
   ],
   "pi": {
     "extensions": [
-      "./pi-frida-enterprise"
+      "./pi-frida-enterprise",
+      "./pi-frida-devengine"
     ]
   },
   "scripts": {
