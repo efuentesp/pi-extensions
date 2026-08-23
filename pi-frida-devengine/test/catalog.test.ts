@@ -58,7 +58,7 @@ describe("toDevEngineModel", () => {
 	it("mapea entry del catálogo a Model openai-completions completo", () => {
 		const m = toDevEngineModel({ id: "GPT 5.4 mini" });
 		expect(m.id).toBe("gpt-5.4-mini");
-		expect(m.provider).toBe("softtek-devengine");
+		expect(m.provider).toBe("frida-devengine");
 		expect(m.name).toBe("GPT 5.4 Mini"); // id conocido → nombre amable
 		expect(m.api).toBe("openai-completions");
 		expect(m.reasoning).toBe(true);
@@ -107,7 +107,7 @@ describe("fetchDevEngineModels", () => {
 			"gpt-5.4-mini",
 			"gpt-5.6-luna",
 		]);
-		for (const m of models) expect(m.provider).toBe("softtek-devengine");
+		for (const m of models) expect(m.provider).toBe("frida-devengine");
 	});
 
 	it("HTTP 401 → error con status (refresh lo superficie; el hook guía al /login)", async () => {
@@ -156,7 +156,7 @@ describe("FALLBACK_MODELS (baseline sin red/pre-login)", () => {
 			"gpt-5.6-terra",
 		]);
 		for (const m of FALLBACK_MODELS) {
-			expect(m.provider).toBe("softtek-devengine");
+			expect(m.provider).toBe("frida-devengine");
 			expect(m.contextWindow).toBe(300_000);
 			expect(m.maxTokens).toBe(128_000);
 		}

@@ -4,7 +4,7 @@
 
 Registrar el gateway corporativo **Softtek DevEngine** como provider de pi
 para replicarlo en cualquier equipo con dos pasos: `pi install` +
-`/login softtek-devengine` (la API key se pide interactivamente y se puede
+`/login frida-devengine` (la API key se pide interactivamente y se puede
 renovar re-ejecutando el mismo comando).
 
 **Es la contraparte SIMPLE de pi-frida-enterprise**: sin OAuth, sin traducción
@@ -16,9 +16,13 @@ de payload, sin hooks de request — todo es pi-ai estándar vía
 Hereda las del [`AGENTS.md`](../AGENTS.md) raíz (nativo de pi, sin deps
 runtime nuevas, TDD, aislamiento). Adicionales:
 
-1. **Id interno `softtek-devengine`** (no "frida-devengine"): hereda la
-   credential guardada del setup manual previo (`auth.json`) en equipos que
-   ya lo tenían configurado a mano. No cambiar sin migrar credentials.
+1. **Id interno `frida-devengine`** — alineado al nombre de la extensión
+   (directorio y `/login` dicen lo mismo). Renombrado 2026-08-23 desde
+   `softtek-devengine` (que heredaba del setup manual original). **Equipos
+   con setup manual previo** (entrada `softtek-devengine` en `models.json`/
+   `auth.json`): borrar la entrada de `models.json` (conviviría como provider
+   duplicado) y re-ejecutar `/login frida-devengine` (o renombrar la entrada
+   `auth.json`). No cambiar el id de nuevo sin migrar credentials.
 2. **No tocar el prefijo `/v1`** del gateway: responde un handler estilo
    Anthropic que exige `anthropic-version` — NO es el camino OpenAI. La base
    correcta es `https://mywork.softtek.com/apg/devengine` sin `/v1`
@@ -33,7 +37,7 @@ runtime nuevas, TDD, aislamiento). Adicionales:
 mywork.softtek.com. Aceptada como `Authorization: Bearer <key>` (como la
 envía pi: `authHeader: false` + openai-completions → el SDK OpenAI la manda
 así nativamente) o `X-Api-Key`. **Las keys caducan/rotan**: 401
-`"Token de API inválido o revocado"` → renovar con `/login softtek-devengine`
+`"Token de API inválido o revocado"` → renovar con `/login frida-devengine`
 (el hook `after_provider_response` guía exactamente eso).
 
 **Catálogo:** `GET {base}/models` con Bearer → `{data: [{id, owned_by}]}`
@@ -105,8 +109,8 @@ E2E manual (requiere API key vigente):
 
 ```bash
 pi -e ./pi-frida-devengine --list-models   # baseline + catálogo
-# dentro de pi: /login softtek-devengine → pegar key (input enmascarado)
-# /model → seleccionar softtek-devengine/gpt-5.4-mini
+# dentro de pi: /login frida-devengine → pegar key (input enmascarado)
+# /model → seleccionar frida-devengine/gpt-5.4-mini
 # prompt simple → responde
 # segundo turno CON tool llamada por el modelo (valida requiresAssistantAfterToolResult)
 # key inválida deliberadamente → 401 → notificación con instrucción de /login
@@ -115,7 +119,7 @@ pi -e ./pi-frida-devengine --list-models   # baseline + catálogo
 Headless con credential ya guardada:
 
 ```bash
-pi -e ./pi-frida-devengine -m softtek-devengine/gpt-5.4-mini -p "di hola en 5 palabras"
+pi -e ./pi-frida-devengine -m frida-devengine/gpt-5.4-mini -p "di hola en 5 palabras"
 ```
 
 ## Riesgos conocidos / trabajo futuro

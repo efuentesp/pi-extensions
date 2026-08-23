@@ -8,16 +8,16 @@ key. Guía técnica: [`AGENTS.md`](./AGENTS.md).
 
 ```bash
 # 1. Instalar la colección (ver README raíz) y luego, dentro de pi:
-/login softtek-devengine
+/login frida-devengine
 # → pi pide la API key de DevEngine (input enmascarado, formato mwr-sk-…)
 # → se guarda en ~/.pi/agent/auth.json y sirve para TODAS las sesiones
 
 # 2. Seleccionar modelo:
-/model    # Ctrl+P → softtek-devengine/gpt-5.4-mini, gpt-5.6-luna, …
+/model    # Ctrl+P → frida-devengine/gpt-5.4-mini, gpt-5.6-luna, …
 ```
 
 **Key vencida o rotada** (401 "Token de API inválido o revocado"): la
-extensión lo notifica en pantalla — re-ejecuta `/login softtek-devengine`
+extensión lo notifica en pantalla — re-ejecuta `/login frida-devengine`
 con la key nueva y listo.
 
 **Headless/CI sin credential guardada:** exporta `DEVENGINE_API_KEY`.
@@ -49,4 +49,4 @@ pi -e ./pi-frida-devengine --list-models
 
 La extensión se desinstala con la colección (ver README raíz). Para retirar
 solo el acceso: `/logout` (borra la credential) o edita `~/.pi/agent/auth.json`
-y elimina la entrada `softtek-devengine`.
+y elimina la entrada `frida-devengine`.

@@ -16,9 +16,10 @@ import type {
 
 type DevEngineModel = Model<"openai-completions">;
 
-/** Id interno del provider: hereda credentials guardadas del setup manual
- *  previo (auth.json/models.json) en equipos que ya lo tenían. */
-export const DEVENGINE_PROVIDER = "softtek-devengine";
+/** Id del provider: alineado al nombre de la extensión (`/login
+ *  frida-devengine`). Renombrado desde "softtek-devengine" 2026-08-23; ver
+ *  AGENTS.md regla 1 para migrar setups manuales previos. */
+export const DEVENGINE_PROVIDER = "frida-devengine";
 
 /** Raíz del gateway, SIN /v1 (openai-completions ya concatena su path). */
 export const BASE_URL = "https://mywork.softtek.com/apg/devengine";

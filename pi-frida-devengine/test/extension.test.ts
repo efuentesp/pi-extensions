@@ -24,7 +24,7 @@ function registeredProvider(pi: any) {
 	const first = (pi.registerProvider as any).mock.calls[0]?.[0];
 	if (first && typeof first !== "string") return first;
 	const [, config] = (pi.registerProvider as any).mock.calls[0] ?? [];
-	return { id: "softtek-devengine", ...config };
+	return { id: "frida-devengine", ...config };
 }
 
 function fireAfterResponse(
@@ -39,11 +39,11 @@ function fireAfterResponse(
 }
 
 describe("registro del provider", () => {
-	it("registra softtek-devengine (id interno que hereda credentials manuales previas)", () => {
+	it("registra frida-devengine (id alineado al nombre de la extensión)", () => {
 		const { pi } = makeFakePi();
 		devEngineExtension(pi);
 		expect(pi.registerProvider).toHaveBeenCalledTimes(1);
-		expect(registeredProvider(pi).id).toBe("softtek-devengine");
+		expect(registeredProvider(pi).id).toBe("frida-devengine");
 	});
 
 	it("getModels() expone el baseline (4 modelos del portal) con baseUrl del gateway", () => {
@@ -107,21 +107,19 @@ describe("registro del provider", () => {
 });
 
 describe("hook after_provider_response (key vencida)", () => {
-	it("401 del gateway → notify con instrucción de /login softtek-devengine", () => {
+	it("401 del gateway → notify con instrucción de /login frida-devengine", () => {
 		const { pi, handlers } = makeFakePi();
 		devEngineExtension(pi);
-		const notify = fireAfterResponse(handlers, 401, "softtek-devengine");
+		const notify = fireAfterResponse(handlers, 401, "frida-devengine");
 		expect(notify).toHaveBeenCalledTimes(1);
-		expect((notify.mock.calls[0] as any[])[0]).toMatch(
-			/\/login softtek-devengine/,
-		);
+		expect((notify.mock.calls[0] as any[])[0]).toMatch(/\/login frida-devengine/);
 	});
 
 	it("403 también notifica", () => {
 		const { pi, handlers } = makeFakePi();
 		devEngineExtension(pi);
 		expect(
-			fireAfterResponse(handlers, 403, "softtek-devengine"),
+			fireAfterResponse(handlers, 403, "frida-devengine"),
 		).toHaveBeenCalledTimes(1);
 	});
 
@@ -129,7 +127,7 @@ describe("hook after_provider_response (key vencida)", () => {
 		const { pi, handlers } = makeFakePi();
 		devEngineExtension(pi);
 		expect(
-			fireAfterResponse(handlers, 200, "softtek-devengine"),
+			fireAfterResponse(handlers, 200, "frida-devengine"),
 		).not.toHaveBeenCalled();
 		expect(fireAfterResponse(handlers, 401, "anthropic")).not.toHaveBeenCalled();
 		expect(

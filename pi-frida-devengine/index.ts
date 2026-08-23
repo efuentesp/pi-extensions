@@ -2,17 +2,18 @@
 //
 // Registra el gateway corporativo https://mywork.softtek.com/apg/devengine
 // (OpenAI-compatible) como provider de API key:
-//   /login softtek-devengine   → prompt enmascarado; la credential se guarda
-//                                en ~/.pi/agent/auth.json (y al vencer la key,
-//                                el MISMO comando la renueva)
-//   /model                     → baseline estático + catálogo dinámico GET /models
+//   /login frida-devengine  → prompt enmascarado; la credential se guarda
+//                             en ~/.pi/agent/auth.json (y al vencer la key,
+//                             el MISMO comando la renueva)
+//   /model                  → baseline estático + catálogo dinámico GET /models
 //
 // Sin OAuth, sin traducción de payload, sin interceptor: todo es pi-ai
 // estándar vía createProvider (que además maneja restore/persist del store
 // de modelos por su cuenta). El único hook es la guía de re-login en 401/403.
 //
-// Id interno "softtek-devengine": hereda la credential del setup manual
-// previo (auth.json/models.json) en equipos que ya lo tenían configurado.
+// Id interno "frida-devengine": alineado al nombre de la extensión
+// (renombrado desde softtek-devengine; ver AGENTS.md regla 1 para migrar
+// equipos con setup manual previo).
 
 import type {
 	ExtensionAPI,
