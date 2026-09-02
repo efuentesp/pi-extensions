@@ -10,6 +10,9 @@
     "extensions": [
       "./pi-frida-enterprise",
       "./pi-frida-devengine"
+    ],
+    "skills": [
+      "./skills"
     ]
   },
   "scripts": {

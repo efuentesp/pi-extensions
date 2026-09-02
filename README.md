@@ -14,6 +14,15 @@ Convenciones compartidas del repo: [`AGENTS.md`](./AGENTS.md).
 | [`pi-frida-enterprise/`](./pi-frida-enterprise) | Proveedor corporativo Frida Enterprise: SSO de Frida Platform + gateway LLM "Compatible API" | [`pi-frida-enterprise/AGENTS.md`](./pi-frida-enterprise/AGENTS.md) |
 | [`pi-frida-devengine/`](./pi-frida-devengine) | Gateway corporativo Softtek DevEngine (mywork) como provider de API key, con login interactivo y catálogo dinámico | [`pi-frida-devengine/AGENTS.md`](./pi-frida-devengine/AGENTS.md) |
 
+## Skills
+
+Conocimiento procedural (sin código) distribuido con la colección — disponible
+en toda máquina con pi (Mac, ThinkPad, VM, VPS) tras `pi install`/`pi update`.
+
+| Skill | Qué hace | Fuente de verdad |
+| --- | --- | --- |
+| [`skills/dokploy-deploy/`](./skills/dokploy-deploy) | Desplegar apps en el Dokploy de los hosts forgeos por API (deploy key, compose, secrets, posturas lab/VPS, verificación) | `forge-os-ansible/docs/dokploy.md` (el repo de la infraestructura) |
+
 ## Instalación (colección completa)
 
 ```bash

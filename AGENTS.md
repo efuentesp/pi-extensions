@@ -31,6 +31,12 @@ guía técnica.
 7. **Alta de una extensión**: crear el directorio + agregar el entry en
    `pi.extensions` (package.json raíz). Los globs `pi-*/` de `tsconfig.json` y
    `vitest.config.ts` la cubren automáticamente — nada más se toca en la raíz.
+8. **Skills = conocimiento procedural, sin código**: viven en
+   `skills/<nombre>/SKILL.md` (frontmatter `name`+`description`), declaradas en
+   `pi.skills` (package.json raíz). Una skill NO lleva tests ni TypeScript — es
+   markdown puro. Su fuente de verdad puede vivir en otro repo (p.ej.
+   forge-os-ansible); aquí solo la distribución. La colección es la ÚNICA fuente
+   — no duplicar en `~/.pi/agent/skills/` de las máquinas.
 
 ## Herramientas compartidas
 
@@ -49,6 +55,12 @@ Verificación antes de dar por terminado cualquier cambio: `npm run typecheck` +
 | --- | --- |
 | [`pi-frida-enterprise/`](./pi-frida-enterprise) | Proveedor corporativo Frida Enterprise: SSO Frida Platform + gateway LLM "Compatible API". Contrato del gateway, erratas y workarounds en su [`AGENTS.md`](./pi-frida-enterprise/AGENTS.md). |
 | [`pi-frida-devengine/`](./pi-frida-devengine) | Gateway corporativo Softtek DevEngine como provider de API key (`/login` interactivo, renovable al vencer, catálogo dinámico `GET /models`). Contrato del gateway en su [`AGENTS.md`](./pi-frida-devengine/AGENTS.md). |
+
+## Índice de skills
+
+| Skill | Descripción |
+| --- | --- |
+| [`skills/dokploy-deploy/`](./skills/dokploy-deploy) | Deploy de apps en el Dokploy de los hosts forgeos por API: deploy key read-only (gh), proyecto/compose/secrets, postura VPN-only (lab) vs dominio+TLS (VPS), verificación. Fuente de verdad: `forge-os-ansible/docs/dokploy.md`. |
 
 **Ciclo de prueba en vivo:** ver la sección correspondiente en el AGENTS.md de cada
 extensión (patrón común: instalar por ruta local → probar en proceso hijo con
