@@ -31,10 +31,15 @@ README.md cubre instalación/uso; este archivo es el contrato técnico.
    (`__piTelegramUpdateHandlerRegistry__`, runtime de delivery) viven en
    `globalThis` del proceso. La copia del devDep y la del bridge activo
    comparten estado. Resolución en `telegram-api.ts`: (a) especificador plano
-   (jiti lo transpila aunque esté bajo node_modules), (b) rutas explícitas
-   bajo `$PI_CODING_AGENT_DIR|~/.pi/agent` /npm/node_modules (top-level y la
-   anidada del kit). **Node nativo NO carga .ts bajo node_modules** — el
-   fallback (b) sólo funciona bajo jiti (probado con sonda 2026-09-05).
+   (jiti lo transpila aunque esté bajo node_modules), (b) root npm compartido
+   `<agent>/npm/node_modules/@llblab/…`, (c) escaneo acotado de
+   `<agent>/git/**/node_modules/@llblab/pi-telegram` — **el layout real de
+   los hosts** (verificado en forgeos-vps 2026-09-05: el puente queda
+   ANIDADO dentro del kit, `git/github.com/efuentesp/frida-pi-studio/
+   node_modules/…`, y el walk-up del monorepo NO lo alcanza). **Node nativo
+   NO carga .ts bajo node_modules** — los fallbacks (b)/(c) sólo funcionan
+   bajo jiti (probado con sondas 2026-09-05: ruta variable y layout host
+   simulado vía `PI_CODING_AGENT_DIR`).
 4. **"consume" quirúrgico**: el raw update handler consume SÓLO callbacks
    `askrelay:` del relay vivo (key + chat + thread matchean el target) o
    texto del mismo chat mientras hay pregunta pendiente. Todo lo demás pasa

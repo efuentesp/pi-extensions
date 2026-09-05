@@ -22,6 +22,7 @@
 // Si todo falla → null y la extensión se auto-desactiva (passthrough total):
 // jamás rompimos ask_user_question por culpa del relay.
 
+import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import type {
@@ -90,6 +91,55 @@ function agentDir(env: NodeJS.ProcessEnv): string {
 	return join(homedir(), ".pi/agent");
 }
 
+interface FsProbes {
+	exists(path: string): boolean;
+	readDir(path: string): Array<{ name: string; isDirectory: boolean }> | null;
+}
+
+/**
+ * Escanea <agentDir>/git buscando paquetes pi con el puente anidado — el layout
+ * real de los hosts: git/github.com/<owner>/<repo>/node_modules/@llblab/pi-telegram
+ * (p. ej. dentro del kit frida-pi-studio). Profundidad acotada (git → host →
+ * owner → repo → node_modules); primera coincidencia gana.
+ */
+export function collectGitKitCandidates(
+	root: string,
+	exists: (path: string) => boolean = existsSync,
+	readDir: (path: string) => Array<{ name: string; isDirectory: boolean }> | null = (p) => {
+		try {
+			return readdirSync(p, { withFileTypes: true }).map((e) => ({ name: e.name, isDirectory: e.isDirectory() }));
+		} catch {
+			return null;
+		}
+	},
+): string[] {
+	const probes: FsProbes = { exists, readDir };
+	const found: string[] = [];
+	const gitRoot = join(root, "git");
+	const tryPackage = (pkgDir: string): boolean => {
+		const candidate = join(pkgDir, "node_modules/@llblab/pi-telegram");
+		if (probes.exists(join(candidate, "package.json"))) {
+			found.push(candidate);
+			return true;
+		}
+		return false;
+	};
+	const walk = (dir: string, depth: number): void => {
+		if (depth >= 3 || found.length > 0) return;
+		const entries = probes.readDir(dir);
+		if (!entries) return;
+		for (const entry of entries) {
+			if (!entry.isDirectory || entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+			const child = join(dir, entry.name);
+			if (tryPackage(child)) return;
+			walk(child, depth + 1);
+		}
+	};
+	// git/github.com/<owner>/<repo> — 3 niveles; también tolera git/<repo> plano.
+	walk(gitRoot, 0);
+	return found;
+}
+
 let cached: Promise<TelegramBridgeApi | null> | undefined;
 
 /** Idempotente: la primera resolución se memoiza (éxito o fracaso). */
@@ -119,11 +169,15 @@ async function resolveApi(env: NodeJS.ProcessEnv): Promise<TelegramBridgeApi | n
 		// sin copia resolvible por specifier — sigue el fallback de rutas
 	}
 
-	// 2) Rutas explícitas bajo el dir del agente pi.
+	// 2) Rutas explícitas bajo el dir del agente pi. Layouts reales:
+	//    - npm root compartido (puente instalado top-level, p.ej. el prefix del Mac)
+	//    - git installs (hosts): <agent>/git/github.com/<owner>/<repo>/node_modules/…
+	//      con el puente ANIDADO dentro del kit (frida-pi-studio) — verificado en
+	//      forgeos-vps 2026-09-05; el walk-up del monorepo NO lo alcanza.
 	const root = agentDir(env);
 	const candidates = [
 		join(root, "npm/node_modules/@llblab/pi-telegram"),
-		join(root, "npm/node_modules/frida-pi-studio/node_modules/@llblab/pi-telegram"),
+		...collectGitKitCandidates(root),
 	];
 	for (const base of candidates) {
 		try {
