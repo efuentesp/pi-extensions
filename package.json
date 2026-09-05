@@ -9,7 +9,8 @@
   "pi": {
     "extensions": [
       "./pi-frida-enterprise",
-      "./pi-frida-devengine"
+      "./pi-frida-devengine",
+      "./pi-telegram-ask-relay"
     ],
     "skills": [
       "./skills"
@@ -28,6 +29,7 @@
   "devDependencies": {
     "@earendil-works/pi-ai": "0.84.2",
     "@earendil-works/pi-coding-agent": "0.84.2",
+    "@llblab/pi-telegram": "0.43.0",
     "typebox": "1.3.16",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"

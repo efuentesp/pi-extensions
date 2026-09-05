@@ -10,7 +10,12 @@
 		"skipLibCheck": true,
 		"esModuleInterop": true,
 		"forceConsistentCasingInFileNames": true,
-		"verbatimModuleSyntax": false
+		"verbatimModuleSyntax": false,
+		"paths": {
+			"@llblab/pi-telegram/delivery": ["./pi-telegram-ask-relay/types/delivery.d.ts"],
+			"@llblab/pi-telegram/updates": ["./pi-telegram-ask-relay/types/updates.d.ts"],
+			"@llblab/pi-telegram/keyboard": ["./pi-telegram-ask-relay/types/keyboard.d.ts"]
+		}
 	},
 	"include": ["pi-*/**/*.ts"],
 	"exclude": ["node_modules"]
