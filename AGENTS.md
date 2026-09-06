@@ -42,6 +42,10 @@ guía técnica.
    markdown puro. Su fuente de verdad puede vivir en otro repo (p.ej.
    forge-os-ansible); aquí solo la distribución. La colección es la ÚNICA fuente
    — no duplicar en `~/.pi/agent/skills/` de las máquinas.
+   **Excepción skill-herramienta** (decisión 2026-09-06): una skill cuyo valor ES
+   una toolchain runtime (hoy solo Archify) puede vendorizarse con su código —
+   mismo canal y reglas (upstream pineado, sin tests propios del monorepo), y se
+   documenta en el índice con el commit upstream.
 
 ## Herramientas compartidas
 
@@ -67,6 +71,7 @@ Verificación antes de dar por terminado cualquier cambio: `npm run typecheck` +
 | Skill | Descripción |
 | --- | --- |
 | [`skills/dokploy-deploy/`](./skills/dokploy-deploy) | Deploy de apps en el Dokploy de los hosts forgeos por API: deploy key read-only (gh), proyecto/compose/secrets, postura VPN-only (lab) vs dominio+TLS (VPS), verificación. Fuente de verdad: `forge-os-ansible/docs/dokploy.md`. |
+| [`skills/archify/`](./skills/archify) | **Skill-herramienta** (excepción regla 8): diagramas de arquitectura/workflow/secuencia/dataflow/lifecycle como HTML autocontenido e interactivo — IR JSON tipado → `validate`/`deliver`/`visual-check` con el CLI Node bundeado (`node bin/archify.mjs`, requiere Node ≥18, 0 deps). Vendored 2026-09-06 desde `tt-a1i/archify`@`ed7f4d4` (v2.17.0-dev.1), recortado (sin `test/`, sin demos HTML de `examples/` — 3 MB). Upstream muy activo: re-vendorizar y re-verificar `doctor` + typecheck/test del monorepo. |
 | `skills/{tdd,diagnosing-bugs,codebase-design,…}` — **set de ingeniería (25 skills)** | Colección de skills metodológicas de Matt Pocock (TDD, debugging, arquitectura, triage/issues: `to-spec`/`to-tickets`/`triage`/`setup-matt-pocock-skills`, presentación: `html-presentation`/`presentation-design`/`excalidraw-diagram-generator`, misc: `herdr`, `handoff`, `skill-creator`, `find-skills`…). Vendored 2026-09-05 desde `~/.agents/skills/` del Mac (instalador upstream de Matt); los servers no tienen ese installer — esta colección ES su canal de distribución. Upstream: refrescar re-vendorizando desde el Mac. |
 
 **Ciclo de prueba en vivo:** ver la sección correspondiente en el AGENTS.md de cada
