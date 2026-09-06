@@ -10,7 +10,8 @@
     "extensions": [
       "./pi-frida-enterprise",
       "./pi-frida-devengine",
-      "./pi-telegram-ask-relay"
+      "./pi-telegram-ask-relay",
+      "./pi-command-guard"
     ],
     "skills": [
       "./skills"

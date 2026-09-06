@@ -65,6 +65,7 @@ Verificación antes de dar por terminado cualquier cambio: `npm run typecheck` +
 | [`pi-frida-enterprise/`](./pi-frida-enterprise) | Proveedor corporativo Frida Enterprise: SSO Frida Platform + gateway LLM "Compatible API". Contrato del gateway, erratas y workarounds en su [`AGENTS.md`](./pi-frida-enterprise/AGENTS.md). |
 | [`pi-frida-devengine/`](./pi-frida-devengine) | Gateway corporativo Softtek DevEngine como provider de API key (`/login` interactivo, renovable al vencer, catálogo dinámico `GET /models`). Contrato del gateway en su [`AGENTS.md`](./pi-frida-devengine/AGENTS.md). |
 | [`pi-telegram-ask-relay/`](./pi-telegram-ask-relay) | Relay móvil: contesta `ask_user_question` desde Telegram (tool_call + Delivery/raw-update APIs de `@llblab/pi-telegram`). Contrato y resolución de módulos en su [`AGENTS.md`](./pi-telegram-ask-relay/AGENTS.md). |
+| [`pi-command-guard/`](./pi-command-guard) | Guard global de comandos catastróficos (bloquea `rm -rf /`, `git push --force`, `gh auth token`… ANTES de ejecutar) contra patrones ERE compartidos en `~/.agents/hooks/` (base universal + overlay por entorno; el plugin de hermes lee lo mismo). Fail-open total. Fuente de patrones: davidondrej/skills; despliegue overlay vía `forge-os-ansible/playbooks/command-guard.yml`. |
 
 ## Índice de skills
 
