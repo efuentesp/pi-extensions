@@ -23,6 +23,7 @@ en toda máquina con pi (Mac, ThinkPad, VM, VPS) tras `pi install`/`pi update`.
 | Skill | Qué hace | Fuente de verdad |
 | --- | --- | --- |
 | [`skills/dokploy-deploy/`](./skills/dokploy-deploy) | Desplegar apps en el Dokploy de los hosts forgeos por API (deploy key, compose, secrets, posturas lab/VPS, verificación) | `forge-os-ansible/docs/dokploy.md` (el repo de la infraestructura) |
+| 25 skills de ingeniería (`skills/tdd`, `diagnosing-bugs`, `codebase-design`, `grilling`, `to-spec`, `to-tickets`, `triage`, `herdr`, `html-presentation`, `skill-creator`, …) | Set metodológico de Matt Pocock: TDD, debugging, arquitectura, spec→tickets→triage, diseño/presentación, skill-authoring | Vendored del instalador de Matt (Mac, 2026-09-05); refrescar re-vendorizando |
 
 ## Instalación (colección completa)
 

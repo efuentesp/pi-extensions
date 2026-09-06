@@ -67,6 +67,7 @@ Verificación antes de dar por terminado cualquier cambio: `npm run typecheck` +
 | Skill | Descripción |
 | --- | --- |
 | [`skills/dokploy-deploy/`](./skills/dokploy-deploy) | Deploy de apps en el Dokploy de los hosts forgeos por API: deploy key read-only (gh), proyecto/compose/secrets, postura VPN-only (lab) vs dominio+TLS (VPS), verificación. Fuente de verdad: `forge-os-ansible/docs/dokploy.md`. |
+| `skills/{tdd,diagnosing-bugs,codebase-design,…}` — **set de ingeniería (25 skills)** | Colección de skills metodológicas de Matt Pocock (TDD, debugging, arquitectura, triage/issues: `to-spec`/`to-tickets`/`triage`/`setup-matt-pocock-skills`, presentación: `html-presentation`/`presentation-design`/`excalidraw-diagram-generator`, misc: `herdr`, `handoff`, `skill-creator`, `find-skills`…). Vendored 2026-09-05 desde `~/.agents/skills/` del Mac (instalador upstream de Matt); los servers no tienen ese installer — esta colección ES su canal de distribución. Upstream: refrescar re-vendorizando desde el Mac. |
 
 **Ciclo de prueba en vivo:** ver la sección correspondiente en el AGENTS.md de cada
 extensión (patrón común: instalar por ruta local → probar en proceso hijo con
