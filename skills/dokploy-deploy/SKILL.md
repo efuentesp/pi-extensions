@@ -92,7 +92,22 @@ monitorear hasta healthy (criterio = healthchecks del compose).
 
 - **LAB**: los `ports:` ya vienen pineados a `100.126.177.69` en el
   compose del repo — nada que crear. URL: `http://ubuntu-server-proxmox.tailb5cccb.ts.net:<puerto>`.
-- **VPS**: `domain-create {host: "app.dominio.tld", port: <puerto interno
+- **VPS**: ANTES del `domain-create`, checklist anti-flag (Safe Browsing —
+  un blocklist alimenta Chrome/Brave/Safari/Firefox/Edge a la vez):
+  1. Dominio SIN marcas de terceros (`youtube-x.com` + form de login =
+     flag automático de phishing); usar subdominio del dominio propio.
+  2. URL raíz anónima = landing neutral: sin inputs, dueño visible
+     ("Operated by…"), "Not affiliated with X" si el producto toca una
+     marca. Login detrás de un link — jamás redirect a credenciales.
+     Form público de email/waitlist en dominio joven = kit de cosecha
+     ante los ojos del clasificador.
+  3. **Search Console el día 1** por cada dominio (propiedad Domain +
+     TXT en el registrar): único canal de aviso previo y única puerta
+     para pedir review si llega el flag.
+  4. Verificar como extraño: `curl -sL https://<dominio>/` — lo que ve
+     Googlebot es exactamente lo que clasifica.
+
+  Luego: `domain-create {host: "app.dominio.tld", port: <puerto interno
   del servicio>, https: true, certificateType: "letsencrypt", composeId,
   serviceName: "<servicio>", domainType: "compose"}`.
 
@@ -105,8 +120,23 @@ curl -fsS -m 3 -o /dev/null -w '%{http_code}\n' http://192.168.100.68:<puerto> |
 ```
 
 VPS: dominio con TLS verde; puertos admin (3000 Dokploy) siguen
-alcanzables SOLO por tailnet. Y en el repo de la app: ADR/AGENTS con URLs,
-postura y ubicación de secretos (como stock-market ADR-0006).
+alcanzables SOLO por tailnet. Además, estado **Safe Browsing** de cada
+hostname público (se puntúan aparte — checar también apex y www del
+dominio raíz):
+
+```bash
+curl -s "https://transparencyreport.google.com/transparencyreport/api/v3/safebrowsing/status?site=app.dominio.tld"
+# respuesta: )]}' + [["sb.ssr", STATUS, 5×bool, ts_ms, "site"]]
+#   STATUS 1 + all false = limpio   ·   STATUS 2 + algún true = FLAGGEADO
+```
+
+Reportar el STATUS con el resto de la verificación. Si sale 2: NO
+debuguear código — es clasificación de la superficie pública; flujo
+de diagnóstico y recuperación en `docs/google-safe-browsing.md` del
+repo forge-os-ansible.
+
+Y en el repo de la app: ADR/AGENTS con URLs, postura y ubicación de
+secretos (como stock-market ADR-0006).
 
 ## Pitfalls
 
@@ -119,5 +149,8 @@ postura y ubicación de secretos (como stock-market ADR-0006).
   no Bearer (401).
 - MCP nuevo en mcp.json → `/reload` de la sesión pi para ver las tools.
 - No publicar 80/443 desde un compose (son del traefik de Dokploy).
+- Dominio con marca de terceros = flag reincidente aunque la review
+  limpie una vez — la solución durable es dominio neutral (Safe
+  Browsing, ver Paso 5).
 - Installer de Dokploy no idempotente — jamás re-correr install.sh; el
   upgrade va por UI.
