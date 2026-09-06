@@ -127,10 +127,12 @@ dominio raíz):
 ```bash
 curl -s "https://transparencyreport.google.com/transparencyreport/api/v3/safebrowsing/status?site=app.dominio.tld"
 # respuesta: )]}' + [["sb.ssr", STATUS, 5×bool, ts_ms, "site"]]
-#   STATUS 1 + all false = limpio   ·   STATUS 2 + algún true = FLAGGEADO
+#   EL VEREDICTO SON LOS BOOLS: alguna true = FLAGGEADO · todas false
+#   = limpio (STATUS 1 verificado; STATUS 4 github.com = sin evaluación;
+#   STATUS 3 con trues = el propio test-safebrowsing de Google, flaggeado)
 ```
 
-Reportar el STATUS con el resto de la verificación. Si sale 2: NO
+Reportar el estado con el resto de la verificación. Si hay `true`: NO
 debuguear código — es clasificación de la superficie pública; flujo
 de diagnóstico y recuperación en `docs/google-safe-browsing.md` del
 repo forge-os-ansible.
