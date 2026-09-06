@@ -27,9 +27,9 @@
     "typebox": "*"
   },
   "devDependencies": {
-    "@earendil-works/pi-ai": "0.84.2",
-    "@earendil-works/pi-coding-agent": "0.84.2",
-    "@llblab/pi-telegram": "0.43.0",
+    "@earendil-works/pi-ai": "0.85.1",
+    "@earendil-works/pi-coding-agent": "0.85.1",
+    "@llblab/pi-telegram": "0.43.1",
     "typebox": "1.3.16",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"

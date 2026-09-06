@@ -75,5 +75,13 @@ extensión (patrón común: instalar por ruta local → probar en proceso hijo c
 
 ## Versiones
 
-Verificado contra **pi 0.84.2** (comprobar `pi --version` al empezar una sesión;
+Verificado contra **pi 0.85.1** (comprobar `pi --version` al empezar una sesión;
 re-verificar APIs si cambia).
+
+⚠️ **Los devDeps de la raíz deben ser coherentes ENTRE SÍ** (satisfacer los
+peers unos de otros): `pi update --extensions` en los hosts corre `npm install`
+dentro del clone git de este repo, y un set incoherente truena el update de TODAS
+las extensiones con ERESOLVE (visto 2026-09-06 en ubuntu-server:
+`pi-ai@0.84.2` + `pi-telegram@0.43.0` cuyo peer exige `pi-ai>=0.84.4`). El repo
+local en el Mac no lo detecta porque pi lo carga por ruta sin reinstalar —
+subirlos JUNTOS con `package-lock.json` regenerado.
