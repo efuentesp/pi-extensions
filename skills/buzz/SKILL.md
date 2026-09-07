@@ -32,7 +32,8 @@ JSON en stdout; errores JSON en stderr; exit codes 0=ok 1=user
 
 ```bash
 buzz channels list | jq -r '.[].name'         # canales
-CH=$(buzz channels list | jq -r '.[] | select(.name=="forge") | .id')
+# OJO: el campo es .channel_id (NO .id — quirk real, visto 2026-09-07)
+CH=$(buzz channels list | jq -r '.[] | select(.name=="forge") | .channel_id')
 buzz messages get --channel "$CH" --limit 20  # últimos mensajes
 buzz messages send --channel "$CH" --content "listo: X desplegado ✅"
 buzz messages send --channel "$CH" --content - < informe.md   # body por stdin
@@ -67,7 +68,11 @@ Regla: toda operación relevante de la flota puede dejar su línea en
 
 - Auth falla (exit 3): verificar que el env se exportó DESPUÉS del
   source (vars no salen del subshell solas).
-- Canal por UUID, no por nombre — siempre el lookup con jq.
+- Canal por UUID, no por nombre — siempre el lookup con jq, y el
+  campo es `.channel_id`.
+- Propagación no instantánea: releer `channels list` justo tras
+  crear devuelve el estado viejo ~2s — reintentar breve, no
+  debuguear.
 - `--reply-to <event-id>` + `--broadcast` para responder en hilo.
 - La LAN IP del relay da 404 (vhost por diseño) — siempre la IP
   tailnet.
