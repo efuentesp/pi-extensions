@@ -13,7 +13,6 @@ Convenciones compartidas del repo: [`AGENTS.md`](./AGENTS.md).
 | --- | --- | --- |
 | [`pi-frida-enterprise/`](./pi-frida-enterprise) | Proveedor corporativo Frida Enterprise: SSO de Frida Platform + gateway LLM "Compatible API" | [`pi-frida-enterprise/AGENTS.md`](./pi-frida-enterprise/AGENTS.md) |
 | [`pi-frida-devengine/`](./pi-frida-devengine) | Gateway corporativo Softtek DevEngine (mywork) como provider de API key, con login interactivo y catálogo dinámico | [`pi-frida-devengine/AGENTS.md`](./pi-frida-devengine/AGENTS.md) |
-| [`pi-telegram-ask-relay/`](./pi-telegram-ask-relay) | Permite contestar los cuestionarios `ask_user_question` (rpiv) desde Telegram: intercepta el tool_call, pregunta en el chat con botones y devuelve las respuestas al modelo | [`pi-telegram-ask-relay/AGENTS.md`](./pi-telegram-ask-relay/AGENTS.md) |
 
 ## Skills
 

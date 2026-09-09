@@ -10,12 +10,7 @@ guía técnica.
    Cada extensión se registra vía su `pi.registerProvider()` / eventos / tools —
    cero wiring de host.
 2. **Sin dependencias runtime nuevas**: sólo `node:crypto`, `node:*` y `fetch`
-   global. TypeScript directo (pi carga .ts vía jiti, sin build). Excepción
-   tipada (2026-09-05): `@llblab/pi-telegram` es devDependency para que
-   pi-telegram-ask-relay RESUELVA su API en desarrollo y para tipos — en
-   runtime NO se ejecuta como extensión propia (sólo sus módulos API, cuyos
-   registries viven en `globalThis`, así que cualquier copia sirve); en hosts
-   la resuelve el root compartido de pi. Ver su AGENTS.md §Decisiones 3 y 6.
+   global. TypeScript directo (pi carga .ts vía jiti, sin build).
 3. **TDD**: tests de contrato antes del módulo, dentro de `<ext>/test/`. Tests live
    opt-in por env-var por extensión (p.ej. `FRIDA_ENTERPRISE_LIVE=1`), SIEMPRE se
    auto-saltan sin la env.
@@ -64,7 +59,6 @@ Verificación antes de dar por terminado cualquier cambio: `npm run typecheck` +
 | --- | --- |
 | [`pi-frida-enterprise/`](./pi-frida-enterprise) | Proveedor corporativo Frida Enterprise: SSO Frida Platform + gateway LLM "Compatible API". Contrato del gateway, erratas y workarounds en su [`AGENTS.md`](./pi-frida-enterprise/AGENTS.md). |
 | [`pi-frida-devengine/`](./pi-frida-devengine) | Gateway corporativo Softtek DevEngine como provider de API key (`/login` interactivo, renovable al vencer, catálogo dinámico `GET /models`). Contrato del gateway en su [`AGENTS.md`](./pi-frida-devengine/AGENTS.md). |
-| [`pi-telegram-ask-relay/`](./pi-telegram-ask-relay) | Relay móvil: contesta `ask_user_question` desde Telegram (tool_call + Delivery/raw-update APIs de `@llblab/pi-telegram`). Contrato y resolución de módulos en su [`AGENTS.md`](./pi-telegram-ask-relay/AGENTS.md). |
 | [`pi-command-guard/`](./pi-command-guard) | Guard global de comandos catastróficos (bloquea `rm -rf /`, `git push --force`, `gh auth token`… ANTES de ejecutar) contra patrones ERE compartidos en `~/.agents/hooks/` (base universal + overlay por entorno; el plugin de hermes lee lo mismo). Fail-open total. Fuente de patrones: davidondrej/skills; despliegue overlay vía `forge-os-ansible/playbooks/command-guard.yml`. |
 
 ## Índice de skills
