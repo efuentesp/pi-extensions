@@ -1,6 +1,6 @@
 ---
 name: dokploy-deploy
-description: Desplegar una aplicación o stack en el Dokploy de este host (ubuntu-server lab o forgeos-vps) — provisionar acceso agente, deploy key, proyecto/compose/secrets, deploy, dominio o puertos VPN-only, verificación de postura. Usar cuando el usuario pida desplegar, redesplegar o configurar una app en Dokploy.
+description: Desplegar una aplicación o stack en el Dokploy de este host (ubuntu-server lab o forgeos-vps) — provisionar acceso agente, deploy key, proyecto/compose/secrets (git o compose raw para apps de terceros), deploy, dominio o puertos VPN-only, verificación de postura. Usar cuando el usuario pida desplegar, redesplegar o configurar una app en Dokploy.
 ---
 
 # Deploy de apps en Dokploy (forgeos)
@@ -25,7 +25,11 @@ tailscale ip -4               # LAB: 100.126.177.69 · VPS: 100.111.122.65
   (VPN-only, sin dominio/TLS).
 - **VPS**: exposición = **dominio público vía Traefik + TLS** (Let's
   Encrypt). El compose NO publica `ports:` al host; se crea dominio en
-  Dokploy.
+  Dokploy. Primer app pública del VPS: `observal.dark-factory.cloud`
+  (2026-09-11) — DNS del dominio gestionado por API de Hostinger (ver
+  `forge-os-ansible/docs/hostinger.md`: la key vive en la Mac 0600 y el
+  gateway real es `developers.hostinger.com/api/…` — `api.hostinger.com`
+  está roto, 530/Cloudflare-1016).
 
 ## Paso 1 — Preflight (falla rápido, no en el minuto 10)
 
@@ -44,6 +48,9 @@ Las tools MCP `dokploy:*` (si están cargadas) usan esa misma key por
 (mismas rutas: `/api/<recurso>.<acción>`).
 
 ## Paso 2 — Deploy key read-only (una vez por repo en este host)
+
+⚠️ SOLO para repos PROPIOS. Para **apps de terceros** (no se puede dar de
+alta una deploy key ajena): patrón **compose raw** del paso 3-alt.
 
 ```bash
 APP=nombre-app
@@ -64,18 +71,36 @@ repos: un par por (repo, host).
 
 ## Paso 3 — Proyecto y servicio compose
 
+Gotchas REST primero (vistos 2026-09-11, caso Observal):
+
+- Solo los procedimientos anotados OpenAPI están expuestos en REST
+  (`/api/<router>.<proc>`): `project.{all,create}`,
+  `compose.{create,update,saveEnvironment,deploy}`, `domain.create`,
+  `sshKey.create` sí; `project.delete`, `compose.one` NO (404). Sonda:
+  POST `{}` → 400 existe · 404 no existe.
+- `project.create` devuelve `{"project":…,"environment":…}` ANIDADO —
+  parsear `project.projectId` y `environment.environmentId` (un parseo
+  plano duplica el proyecto y no hay delete por REST).
+
 Con MCP (`project-create`, `compose-create`, `compose-update`) o REST
 equivalente:
 
-1. `project-create {name: $APP}` → `projectId`; listar environments →
+1. `project-create {name: $APP}` → `projectId`; obtener environment →
    `environmentId` (default `production`).
 2. `compose-create {name: $APP, environmentId, composeType:
    "docker-compose"}` → `composeId`.
-3. `compose-update {composeId, sourceType: "git", customGitUrl:
-   "git@github.com:<owner>/<repo>.git", customGitBranch: "master",
-   customGitSSHKeyId: <id paso 2>, composePath: "./deploy/docker-compose.yml",
-   autoDeploy: false}` — ⚠️ `autoDeploy` default es TRUE; el modelo del
-   ecosistema es disparo manual/agente.
+3. **GIT (repos propios)**: `compose-update {composeId, sourceType:
+   "git", customGitUrl: "git@github.com:<owner>/<repo>.git",
+   customGitBranch: "master", customGitSSHKeyId: <id paso 2>,
+   composePath: "./deploy/docker-compose.yml", autoDeploy: false}` —
+   ⚠️ `autoDeploy` default es TRUE; el modelo del ecosistema es disparo
+   manual/agente.
+   **RAW (apps de terceros)**: `compose-create {…, sourceType: "raw",
+   composeFile: <contenido>}` — obligatorio si el compose upstream
+   referencia `env_file:` a archivos que no existen en el repo (p.ej.
+   Observal: `../.env`). Copia auditable del compose adaptado en
+   `files/<app>/` de forge-os-ansible; deltas documentados en su header.
+   Caso piloto completo: `forge-os-ansible/docs/observal.md`.
 
 ## Paso 4 — Secretos y deploy
 
@@ -110,6 +135,16 @@ monitorear hasta healthy (criterio = healthchecks del compose).
   Luego: `domain-create {host: "app.dominio.tld", port: <puerto interno
   del servicio>, https: true, certificateType: "letsencrypt", composeId,
   serviceName: "<servicio>", domainType: "compose"}`.
+
+  ⚠️ **`domain-create` NO rutea por sí solo** (visto 2026-09-11): los
+  labels traefik y el attach a `dokploy-network` se inyectan en el
+  ciclo de **deploy** del compose — tras crear el dominio hay que
+  re-disparar `compose-deploy` (antes da 404). Secuencia sin downtime:
+  dominio → redeploy (A) con el puerto tailnet aún vivo → verificar
+  https 200 → deploy final (B) quitando el puerto y con FRONTEND_URL/
+  CORS en https. Y si la app ve la IP del cliente (rate limits): dar de
+  alta trusted proxies con la subnet del stack + la de
+  `dokploy-network` (`docker network inspect dokploy-network`).
 
 ## Paso 6 — Verificación (reportar SIEMPRE)
 
@@ -156,3 +191,11 @@ secretos (como stock-market ADR-0006).
   Browsing, ver Paso 5).
 - Installer de Dokploy no idempotente — jamás re-correr install.sh; el
   upgrade va por UI.
+- El DROP de DOCKER-USER (`--dports 3000,3001,8080` de hardening.yml,
+  VPS) también mata tráfico contenedor→contenedor hacia esos puertos
+  internos (fix 2026-09-11: `-i br-+ RETURN` antes del DROP) — un stack
+  cuyo servicio use 3000/3001/8080 interno da timeouts/504 si el fix
+  no está aplicado.
+- Curl desde el propio host a la IP pública pasa por `lo` y NO
+  representa la postura externa — verificar exposición desde otra
+  máquina.
