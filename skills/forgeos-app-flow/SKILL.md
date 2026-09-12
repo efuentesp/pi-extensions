@@ -1,6 +1,6 @@
 ---
 name: forgeos-app-flow
-description: Ciclo de vida de una app de la fábrica ForgeOS — código en Gitea (git.dark-factory.cloud), CI con Gitea Actions, publicación en Dokploy, e identidad con Keycloak (categorías de auth y gate). Usar al crear/publicar/proteger una app nueva, o ante preguntas de "dónde subo código", "cómo se publica", "cómo se protege una app", "ci/cd" de la flota.
+description: Ciclo de vida de una app de la fábrica ForgeOS — código en Gitea (git.dark-factory.cloud), CI con Gitea Actions, publicación en Dokploy, e identidad con Keycloak (categorías de auth y gate). Incluye la política de UBICACIÓN (¿VPS, lab o pve2?). Usar al crear/publicar/proteger una app nueva, o ante preguntas de "dónde subo código", "dónde va esta app", "cómo se publica", "cómo se protege una app", "ci/cd" de la flota.
 ---
 
 # Ciclo de vida de una app de la fábrica (ForgeOS)
@@ -27,6 +27,35 @@ o desplegar. Fuente de verdad en detalle: repo `forge-os-ansible`
    **B** OIDC nativo contra el realm, **C** con API propia → gate solo
    en superficie browser, **D** M2M client-credentials. Issuer:
    `https://id.dark-factory.cloud/realms/forgeos`.
+
+## ¿Dónde va el deploy? (política de ubicación)
+
+Fuente de verdad: `forge-os-ansible/docs/apps-placement.md` — esto es
+el destilado de distribución. Antes de recomendar, MEDIR capacidad
+fresca de los candidatos:
+
+```bash
+ssh forgeos-vps-ts 'df -h / | tail -1; free -h | sed -n 2p; uptime; nproc'
+ssh ubuntu-server-ts 'df -h / | tail -1; free -h | sed -n 2p; uptime; nproc'
+```
+
+Criterios EN ORDEN (referencia 2026-09-12: VPS holgado —163 G disco,
+8.5 G RAM, CPU ~50 %—; lab CPU saturado —load 4/4—):
+
+1. ¿Necesita **URL pública**? → **VPS** (única opción; dominio+TLS
+   viven en su traefik).
+2. ¿Identidad/auth o depende del **gate**/Keycloak? → **VPS**.
+3. ¿Es **runtime de agente/CI/experimento CPU-hambriento**? → **lab**
+   (o pve2 si el lab va apretado).
+4. ¿App **interna** sin exposición? → **VPS** si es CPU-light, o
+   **pve2** (apps internas + backups + desborde del lab).
+5. ¿Peso en **estado**? → donde haya historia de backup.
+
+Extras: apps se integran entre hosts por **tailnet/MagicDNS** (el DNS
+de docker NO cruza hosts); mover una app entre Dokploy = redeploy
+desde Gitea + migrar volúmenes (runbook en apps-placement.md); los
+swarms de docker de cada host NO se unen (islas independientes por
+_decisión).
 
 ## Procedimiento: app nueva
 
