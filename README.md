@@ -1,80 +1,36 @@
-# pi-extensions
+# ⚠️ DEPRECADO — este repo se migró
 
-Colección de **extensiones nativas de
-[pi](https://github.com/earendil-works/pi)**. El repo es UN paquete pi que agrupa
-N extensiones; `pi install` instala la colección completa y `pi config` permite
-activar/desactivar extensiones individuales por máquina.
+**2026-09-13**: todo el contenido de `pi-extensions` vive ahora en el monorepo
+**[`efuentesp/frida-devengine-studio`](https://github.com/efuentesp/frida-devengine-studio)**
+bajo `packages/pi-extensions/` (issue
+[#58](https://github.com/efuentesp/frida-devengine-studio/issues/58)).
+Este repo quedó **archivado** como historia de solo lectura — nada nuevo
+aterriza aquí. Issues y trabajo nuevo van al monorepo.
 
-Convenciones compartidas del repo: [`AGENTS.md`](./AGENTS.md).
-
-## Extensiones
-
-| Extensión | Qué hace | Guía |
-| --- | --- | --- |
-| [`pi-frida-enterprise/`](./pi-frida-enterprise) | Proveedor corporativo Frida Enterprise: SSO de Frida Platform + gateway LLM "Compatible API" | [`pi-frida-enterprise/AGENTS.md`](./pi-frida-enterprise/AGENTS.md) |
-| [`pi-frida-devengine/`](./pi-frida-devengine) | Gateway corporativo Softtek DevEngine (mywork) como provider de API key, con login interactivo y catálogo dinámico | [`pi-frida-devengine/AGENTS.md`](./pi-frida-devengine/AGENTS.md) |
-
-## Skills
-
-Conocimiento procedural (sin código) distribuido con la colección — disponible
-en toda máquina con pi (Mac, ThinkPad, VM, VPS) tras `pi install`/`pi update`.
-
-| Skill | Qué hace | Fuente de verdad |
-| --- | --- | --- |
-| [`skills/dokploy-deploy/`](./skills/dokploy-deploy) | Desplegar apps en el Dokploy de los hosts forgeos por API (deploy key, compose, secrets, posturas lab/VPS, verificación) | `forge-os-ansible/docs/dokploy.md` (el repo de la infraestructura) |
-| 25 skills de ingeniería (`skills/tdd`, `diagnosing-bugs`, `codebase-design`, `grilling`, `to-spec`, `to-tickets`, `triage`, `herdr`, `html-presentation`, `skill-creator`, …) | Set metodológico de Matt Pocock: TDD, debugging, arquitectura, spec→tickets→triage, diseño/presentación, skill-authoring | Vendored del instalador de Matt (Mac, 2026-09-05); refrescar re-vendorizando |
-
-## Instalación (colección completa)
+## Migrar tu máquina
 
 ```bash
-# Desde GitHub (producción). El repo es PRIVADO → forma SSH, requiere clave
-# SSH del nuevo equipo registrada en tu cuenta de GitHub:
-pi install git:git@github.com:efuentesp/pi-extensions
-# (si el equipo ya resuelve credenciales HTTPS de GitHub — gh auth, credential
-#  helper — también sirve la forma corta: pi install git:github.com/efuentesp/pi-extensions)
+# 1. quitar el paquete viejo (la fuente exacta la muestra `pi list`):
+pi remove git:github.com/efuentesp/pi-extensions
 
-# Desde ruta local (desarrollo — pi NO copia, carga del repo; /reload toma cambios):
-pi install /ruta/absoluta/a/pi-extensions
+# 2. instalar el kit — trae devengine + enterprise + las 31 skills:
+pi install git:git@github.com:efuentesp/frida-devengine-studio
+# (con credenciales HTTPS resueltas: pi install git:github.com/efuentesp/frida-devengine-studio)
 
-# Probar una sola extensión sin instalar (sesión temporal):
-pi -e ./pi-frida-enterprise
+# 3. sesiones abiertas: /reload
 ```
 
-### En otro equipo (checklist)
+`command-guard` queda como paquete standalone por host:
+`pi install <clone-del-kit>/packages/pi-extensions` (ver el README del monorepo).
 
-1. `pi` instalado (>= 0.84.2) y clave SSH del equipo registrada en GitHub
-   (Settings → SSH keys), dado que el repo es privado.
-2. `pi install git:git@github.com:efuentesp/pi-extensions` — instala la colección
-   completa. La instalación es a nivel usuario (`~/.pi/agent/git/`), sirve para
-   todas las sesiones y proyectos.
-3. Verificar: `pi list` debe mostrar la fuente.
-4. Las sesiones NUEVAS ya cargan las extensiones; en sesiones ya abiertas: `/reload`.
-5. Si vas a usar frida-enterprise: `/login frida-enterprise` una vez por usuario
-   (las demás extensiones no requieren login).
+## Dónde está cada cosa ahora
 
-### Actualizar / desinstalar
+| Antes | Ahora |
+| --- | --- |
+| `pi-frida-devengine/` | `packages/pi-extensions/pi-frida-devengine/` |
+| `pi-frida-enterprise/` | `packages/pi-extensions/pi-frida-enterprise/` |
+| `pi-command-guard/` | `packages/pi-extensions/pi-command-guard/` |
+| `skills/*` | `packages/pi-extensions/skills/*` |
+| Issues / trabajo nuevo | [frida-devengine-studio/issues](https://github.com/efuentesp/frida-devengine-studio/issues) |
 
-```bash
-pi update --extensions       # actualizar paquetes instalados (pull de git)
-pi remove <fuente>           # desinstalar; la fuente exacta la muestra `pi list`
-/reload                      # en sesiones abiertas
-```
-
-## Desarrollo
-
-```bash
-npm install
-npm run typecheck        # tsc --noEmit (globs pi-*/)
-npm test                 # vitest: tests de TODAS las extensiones (globs pi-*/test/)
-```
-
-Cada extensión tiene su propio `AGENTS.md` (contrato técnico, erratas del gateway,
-workarounds) y su `README.md` (instalación y uso). Tests live son opt-in por
-extensión (p.ej. `FRIDA_ENTERPRISE_LIVE=1` para frida).
-
-### Agregar una extensión nueva
-
-1. Crear el directorio `pi-<nombre>/` con `index.ts` (factory), módulos y `test/`.
-2. Agregar `"./pi-<nombre>"` al array `pi.extensions` en `package.json`.
-3. Nada más: `tsconfig.json` y `vitest.config.ts` usan globs `pi-*/` y la cubren
-   automáticamente. Ver convenciones en [`AGENTS.md`](./AGENTS.md).
+La historia completa de este repo (26 commits) queda navegable aquí mismo.
