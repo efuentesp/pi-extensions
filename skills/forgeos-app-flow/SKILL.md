@@ -28,6 +28,33 @@ o desplegar. Fuente de verdad en detalle: repo `forge-os-ansible`
    en superficie browser, **D** M2M client-credentials. Issuer:
    `https://id.dark-factory.cloud/realms/forgeos`.
 
+## Reglas vinculantes (2026-09-14 — fuente: forge-os-ansible/docs/deploy-rules.md)
+
+1. **Todo deploy parte de un issue + repo en Gitea.** Nada de compose
+   suelto sin fuente. Al crear repo: scaffold (README +
+   `.gitea/workflows/validate.yml`) + rama `develop` + `main` protegida
+   (PR + 1 approval + push-whitelist owner).
+2. **Identidad = realm `forgeos`, siempre.** Gitea sin password local
+   (deshabilitado). Usuario nuevo = realm + cuenta Gitea pre-creada
+   con el email EXACTO del realm (el SSO linkea solo). Membresía
+   NUNCA por dominio (@softtek.com no da nada): explícita (cuenta
+   realm + team). Repos: trabajo → org `softtek-appdev` o `efuentes/*`;
+   personal → `efuentesp/*` (único admin de instancia).
+3. **Gated = labels propios, no `domain-create`** (colisión de
+   routers); DNS por API de Hostinger (TTL 300; el API muestra el
+   registro ANTES que los NS — paciencia, no re-crear).
+4. **Verificación obligatoria desde fuera del host**: TLS, 302 al
+   gate, /health, Safe Browsing, puertos admin solo tailnet.
+   Un solo punto de vista miente.
+5. **Correo de apps** → `100.111.122.65:2525` (mail-relay tailnet,
+   From `@dark-factory.cloud`); NADIE toca la API key de Resend.
+6. **Retirar app = reglado**: confirmación del owner → project-remove
+   + limpieza manual de sobrantes → DNS neutralizado a `127.0.0.1`
+   (la API v1 no borra registros) → limpiar clients de Keycloak →
+   doc marcada RETIRADO + commit.
+7. **Prohibido**: exponer planos admin a internet, unir swarms entre
+   hosts, secrets en repo/chat/output, saltarse la verificación.
+
 ## ¿Dónde va el deploy? (política de ubicación)
 
 Fuente de verdad: `forge-os-ansible/docs/apps-placement.md` — esto es
