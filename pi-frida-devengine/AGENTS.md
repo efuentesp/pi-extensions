@@ -44,9 +44,10 @@ así nativamente) o `X-Api-Key`. **Las keys caducan/rotan**: 401
 context_length, max_completion_tokens, supports_*}]}` estilo OpenAI. Mezcla
 chat con embeddings (`azure-embeddings-default` → filtrar). Desde 2026-12
 reporta metadatos por modelo (contexto y límites, con valores absurdos
-ocasionales tipo 30M — se sanean). El gateway multiplexa aliases históricos
-(2026-08-23: todos los ids ruteaban a `gpt-5.6-luna`); el catálogo envía
-ids normalizados, aceptados en vivo.
+ocasionales tipo 30M — se sanean). El gateway **honra el id por-request**
+(desde 2026-12-24 verificado: el modelo se identifica con su propio id;
+históricamente 2026-08-23 multiplexaba todos los ids a `gpt-5.6-luna`);
+el catálogo envía ids normalizados, aceptados en vivo.
 
 **WAF anti-agentes (encontrado 2026-12-24, causa raíz de este bug):**
 el gateway bloquea según el User-Agent con **403 `agent_pending_authorization`
@@ -161,7 +162,8 @@ pi -e ./pi-frida-devengine -m frida-devengine/gpt-6.2-sol -p "di hola en 5 palab
 - `contextWindow`/`maxTokens` anunciados con cap 300k/128k medido: si se
   valida en vivo que el upstream honra más (gpt-6.1-terra anuncia 1050k),
   subir los techos.
-- Alias multiplexado: si el gateway honra ids por-request de verdad,
-  revisar metadatos por modelo (hoy caps uniformes).
+- Alias multiplexado (RESUELTO 2026-12-24): el gateway ya honra el id
+  por-request — los metadatos por modelo del catálogo son significativos
+  (contextos distintos ya se mapean).
 - `reasoning`/`input` fijos (true/text+image): el catálogo reporta
   `supports_reasoning`/`supports_vision` — mapearlos si aparecen falsos.
