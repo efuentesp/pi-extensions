@@ -78,6 +78,14 @@ describe("toDevEngineModel", () => {
 		});
 	});
 
+	it("usa el contexto VERIFICADO por sonda aunque el anuncio diga menos (gpt-6.1-sol: 128k anunciado, ~1M real)", () => {
+		const m = toDevEngineModel({
+			id: "gpt-6.1-sol",
+			context_length: 128000,
+		});
+		expect(m.contextWindow).toBe(900_000);
+	});
+
 	it("usa el contexto anunciado cuando es MENOR que el techo medido", () => {
 		const m = toDevEngineModel({
 			id: "azure-chat-default",

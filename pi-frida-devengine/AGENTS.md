@@ -68,13 +68,22 @@ completions NO está afectado por nada más. Diagnóstico:
 `~/.pi/agent/logs/frida-devengine-debug.log`.
 
 **Metadatos:** el gateway ANUNCIA `context_length` y
-`max_completion_tokens` por modelo (desde 2026-12); se mapean con **cap
-conservador a los medidos** (`min(anunciado, techo)`): techo 300k contexto
-/ 128k output (medidos 2026-08-23 en config manual; anunciados de 1M+ no
-verificados — ver riesgos). `reasoning: true`, `input: ["text","image"]`
-siguen fijos (no varían hoy), compat: `supportsReasoningEffort`,
-`requiresThinkingAsText`, `requiresAssistantAfterToolResult`. Síntoma si el
-upstream real es menor al anunciado: 400 "prompt is too long".
+`max_completion_tokens` por modelo (desde 2026-12) — **confiables en
+NINGUNA dirección** (gpt-6.1-sol anuncia 128k pero aceptó 900,012 tokens
+en vivo). Política: `VERIFIED_CONTEXT_OVERRIDES` (contextos verificados
+por sonda, pisan anuncio y cap — hoy `gpt-6.1-sol: 900k`) ??
+`min(anunciado, techo medido 300k)` / 128k output (medidos 2026-08-23 en
+config manual; esa medición era del routing multiplexado viejo — ver
+riesgos). `reasoning: true`, `input: ["text","image"]` fijos, compat:
+`supportsReasoningEffort`, `requiresThinkingAsText`,
+`requiresAssistantAfterToolResult`. **Receta de sonda** (re-verificar
+catálogo/override): filler `'a ' × N` (~1 token/repetición),
+`max_tokens >= 20` (con 5 el upstream rechaza "parámetros inválidos" sin
+ser tema de contexto), UA node; el `usage.prompt_tokens` de la respuesta
+confirma la cuenta; el body ~2 bytes/token — requests >~3.5MB pueden
+capear por tamaño de body, no por tokens. Síntoma de contexto excedido:
+400 `upstream_bad_request` "parámetros inválidos" (el gateway oculta el
+número exacto).
 
 **Errores:** OpenAI-style `{error: {message, type, code}}`, mensajes en
 español. 401/403 → hook notifica re-login. Otros errores los superficie pi
@@ -159,9 +168,12 @@ pi -e ./pi-frida-devengine -m frida-devengine/gpt-6.2-sol -p "di hola en 5 palab
 - Identificar QUÉ del stack de pi altera el UA de `globalThis.fetch` (la
   extensión lo neutraliza con UA explícito, pero otras extensiones con
   fetches propios a gateways con WAF podrían chocar igual).
-- `contextWindow`/`maxTokens` anunciados con cap 300k/128k medido: si se
-  valida en vivo que el upstream honra más (gpt-6.1-terra anuncia 1050k),
-  subir los techos.
+- Anunciados no confiables en ninguna dirección: gpt-6.1-sol anunciaba
+  128k con techo real ~1M (verificado por sonda 2026-12-24 → override
+  900k). Terra anuncia 1050k pero NO es sondeable con la key del
+  proyecto 98 (no permitido) — si algún día se habilita, sondéarlo y
+  sumarlo a VERIFIED_CONTEXT_OVERRIDES. El cap genérico 300k/128k
+  protege contra anuncios inflados no verificados.
 - Alias multiplexado (RESUELTO 2026-12-24): el gateway ya honra el id
   por-request — los metadatos por modelo del catálogo son significativos
   (contextos distintos ya se mapean).

@@ -34,6 +34,19 @@ export const BASE_URL = "https://mywork.softtek.com/apg/devengine";
 /** Env var de fallback para headless/CI cuando no hay credential guardada. */
 export const DEVENGINE_API_KEY_ENV = "DEVENGINE_API_KEY";
 
+/** Contextos VERIFICADOS POR SONDA (2026-12-24, key proyecto 98): el
+ *  catálogo del gateway anuncia valores que NO son confiables en ninguna
+ *  dirección — gpt-6.1-sol anuncia 128k pero aceptó 900,012 tokens de
+ *  prompt en vivo (990,012 ya rechazado → techo ~1M con overhead reservado).
+ *  Estos ids pisan anuncio Y cap; re-verificar por sonda si el gateway
+ *  corrige su catálogo. Receta de sonda: filler ('a ' × N, ~1 token por
+ *  repetición) + max_tokens >= 20 (con max_tokens: 5 el upstream rechaza
+ *  por "parámetros inválidos" sin que sea tema de contexto) + UA node;
+ *  el usage.prompt_tokens de la respuesta confirma la cuenta. */
+const VERIFIED_CONTEXT_OVERRIDES: Readonly<Record<string, number>> = {
+	"gpt-6.1-sol": 900_000, // aceptado en vivo 900,012; 990,012 rechazado
+};
+
 /** Techo medido en la config manual validada (2026-08-23). El catálogo
  *  ahora ANUNCIA contextos/limites mayores (hasta 1M/30M) pero no está
  *  verificado que el upstream los honre: se usa min(anunciado, techo).
@@ -114,10 +127,12 @@ export function toDevEngineModel(entry: DevEngineCatalogEntry): DevEngineModel {
 		headers: { "User-Agent": GATEWAY_USER_AGENT },
 		reasoning: true,
 		input: ["text", "image"],
-		contextWindow: Math.min(
-			announcedLimit(entry.context_length) ?? MEASURED_CONTEXT_WINDOW,
-			MEASURED_CONTEXT_WINDOW,
-		),
+		contextWindow:
+			VERIFIED_CONTEXT_OVERRIDES[id] ??
+			Math.min(
+				announcedLimit(entry.context_length) ?? MEASURED_CONTEXT_WINDOW,
+				MEASURED_CONTEXT_WINDOW,
+			),
 		maxTokens: Math.min(
 			announcedLimit(entry.max_completion_tokens) ?? MEASURED_MAX_TOKENS,
 			MEASURED_MAX_TOKENS,
