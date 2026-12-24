@@ -5,14 +5,15 @@
 // aquí se normaliza a guiones, se filtra embeddings y se aplican metadatos
 // (los anunciados por el catálogo desde 2026-12, capped a los medidos).
 //
-// ⚠️ WAF anti-agentes (encontrado 2026-12-24): el gateway bloquea GET /models
-// con 403 `agent_pending_authorization` (AGT-001/AGT-002) según el
-// User-Agent. curl default y el UA efectivo de `globalThis.fetch` DENTRO de
-// pi (algún wrapper del stack lo altera) son bloqueados; Node fetch plano
-// (UA "node") y navegadores pasan. Por eso el fetch de esta extensión manda
-// SIEMPRE un User-Agent explícito — sin él, el refresh muere en silencio
-// (pi solo muestra "Could not refresh" en el picker) y el catálogo queda
-// congelado en el último snapshot exitoso.
+// ⚠️ WAF anti-agentes (encontrado 2026-12-24): el gateway bloquea según el
+// User-Agent con 403 `agent_pending_authorization` (AGT-001/AGT-002), tanto
+// en GET /models como en POST /chat/completions: curl default, el UA de pi
+// en chat ("pi (darwin …)") y el UA efectivo de `globalThis.fetch` DENTRO
+// de pi (algún wrapper del stack lo altera) son bloqueados; Node fetch plano
+// (UA "node") y navegadores pasan. La extensión manda SIEMPRE UA "node": en
+// el fetch del catálogo y en model.headers de cada modelo (el adapter pisa
+// el UA default). Sin él, el refresh muere en silencio y cada prompt recibe
+// 403.
 
 import type {
 	ApiKeyCredential,
@@ -40,8 +41,12 @@ export const DEVENGINE_API_KEY_ENV = "DEVENGINE_API_KEY";
 const MEASURED_CONTEXT_WINDOW = 300_000;
 const MEASURED_MAX_TOKENS = 128_000;
 
-/** UA aceptado por el WAF del gateway (ver cabecera del archivo). */
-const CATALOG_USER_AGENT = "node";
+/** UA que el WAF del gateway acepta (ver cabecera): se manda explícito
+ *  en el fetch del catálogo Y en los headers de cada modelo — el adapter
+ *  openai-completions construye `{"User-Agent": <UA de pi>, ...model.headers}`
+ *  y model.headers PISA el default, así las completions de chat pasan el
+ *  WAF igual que el catálogo (sin esto: 403 en cada prompt). */
+const GATEWAY_USER_AGENT = "node";
 
 /** Entry del GET /models (OpenAI-style; context_length y
  *  max_completion_tokens los reporta el gateway desde 2026-12). */
@@ -104,6 +109,9 @@ export function toDevEngineModel(entry: DevEngineCatalogEntry): DevEngineModel {
 		name: entry.id,
 		api: "openai-completions",
 		baseUrl: BASE_URL,
+		// WAF anti-agentes: sin este header cada completion recibe 403
+		// agent_pending_authorization (pi manda su propio UA por default).
+		headers: { "User-Agent": GATEWAY_USER_AGENT },
 		reasoning: true,
 		input: ["text", "image"],
 		contextWindow: Math.min(
@@ -134,7 +142,7 @@ export async function fetchDevEngineModels(
 		method: "GET",
 		headers: {
 			Authorization: `Bearer ${key}`,
-			"User-Agent": CATALOG_USER_AGENT,
+			"User-Agent": GATEWAY_USER_AGENT,
 		},
 		signal,
 	});

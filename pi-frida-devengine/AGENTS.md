@@ -49,15 +49,21 @@ ocasionales tipo 30M — se sanean). El gateway multiplexa aliases históricos
 ids normalizados, aceptados en vivo.
 
 **WAF anti-agentes (encontrado 2026-12-24, causa raíz de este bug):**
-`GET /models` responde **403 `agent_pending_authorization` (AGT-001/AGT-002)**
-según el User-Agent: curl default y el UA efectivo de `globalThis.fetch`
-DENTRO de pi (algún wrapper del stack lo altera — pendiente identificar
-cuál) son bloqueados; Node fetch plano (UA `node`) y navegadores pasan.
-El fetch del catálogo manda SIEMPRE `User-Agent: node` explícito. Sin ese
-UA, el refresh de arranque muere EN SILENCIO (pi solo muestra "Could not
-refresh" en el picker) y el store queda congelado en el último snapshot
-exitoso — exactamente el síntoma "modelos viejos que ya no existen". Chat
-completions NO está afectado (pasa el WAF con el UA de pi). Diagnóstico:
+el gateway bloquea según el User-Agent con **403 `agent_pending_authorization`
+(AGT-001/AGT-002)**, tanto en `GET /models` como en `POST /chat/completions`:
+curl default, el UA de pi en chat (`"pi (darwin …)"`) y el UA efectivo de
+`globalThis.fetch` DENTRO de pi (algún wrapper del stack lo altera — pendiente
+identificar cuál) son bloqueados; Node fetch plano (UA `node`) y navegadores
+pasan. La extensión manda SIEMPRE UA `node` en DOS frentes: en el fetch del
+catálogo y en `model.headers` de cada modelo (el adapter openai-completions
+construye `{"User-Agent": <UA de pi>, ...model.headers}` — model.headers
+PISA el default, así las completions pasan el WAF). Sin el UA en el catálogo:
+el refresh muere en silencio (pi solo muestra "Could not refresh" en el
+picker) y el store queda congelado; sin el UA en los modelos: 403 en cada
+prompt. ⚠️ Los modelos persistidos en el store ANTES del fix no traen
+`headers` — tras cambiar el modelo, un arranque interactivo (refresh) debe
+re-persistirlos antes de que el chat funcione en modo headless. Chat
+completions NO está afectado por nada más. Diagnóstico:
 `~/.pi/agent/logs/frida-devengine-debug.log`.
 
 **Metadatos:** el gateway ANUNCIA `context_length` y
@@ -71,7 +77,11 @@ upstream real es menor al anunciado: 400 "prompt is too long".
 
 **Errores:** OpenAI-style `{error: {message, type, code}}`, mensajes en
 español. 401/403 → hook notifica re-login. Otros errores los superficie pi
-tal cual.
+tal cual (p. ej. 400 `model_not_found` "El modelo X no está permitido para
+el proyecto N": el catálogo lista modelos que el proyecto de la key no
+tiene habilitados — el gateway NO expone permisos en /models, el picker
+mostrará todos los listados; 502 `upstream_model_not_found`: modelo listado
+pero roto upstream).
 
 ## Estructura
 

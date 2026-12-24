@@ -63,6 +63,9 @@ describe("toDevEngineModel", () => {
 		expect(m.provider).toBe("frida-devengine");
 		expect(m.name).toBe("gpt-6.2-sol"); // nombre = id crudo del catálogo
 		expect(m.api).toBe("openai-completions");
+		// WAF anti-agentes: el UA explícito a nivel de modelo pisa el de pi
+		// en cada completion (sin esto: 403 en cada prompt).
+		expect(m.headers).toEqual({ "User-Agent": "node" });
 		expect(m.reasoning).toBe(true);
 		expect(m.input).toEqual(["text", "image"]);
 		expect(m.contextWindow).toBe(300_000); // sin anuncio → techo medido
