@@ -5,11 +5,18 @@
 //   /login frida-devengine  → prompt enmascarado; la credential se guarda
 //                             en ~/.pi/agent/auth.json (y al vencer la key,
 //                             el MISMO comando la renueva)
-//   /model                  → baseline estático + catálogo dinámico GET /models
+//   /model                  → catálogo dinámico GET /models (store offline)
 //
 // Sin OAuth, sin traducción de payload, sin interceptor: todo es pi-ai
 // estándar vía createProvider (que además maneja restore/persist del store
 // de modelos por su cuenta). El único hook es la guía de re-login en 401/403.
+//
+// ⚠️ models: [] A PROPÓSITO (2026-12-24): createProvider fusiona baseline ∪
+// catálogo dinámico POR ID — un baseline estático mantiene para siempre los
+// modelos retirados del gateway (el picker ofrecía ids muertos). El catálogo
+// visible es: último snapshot persistido (offline) o el vivo (con red); el
+// fetch del catálogo manda User-Agent explícito por el WAF anti-agentes
+// (ver catalog.ts).
 //
 // Id interno "frida-devengine": alineado al nombre de la extensión
 // (renombrado desde softtek-devengine; ver AGENTS.md regla 1 para migrar
@@ -27,7 +34,7 @@ import {
 	BASE_URL,
 	DEVENGINE_API_KEY_ENV,
 	DEVENGINE_PROVIDER,
-	FALLBACK_MODELS,
+	dbg,
 	fetchModelsFor,
 } from "./catalog";
 
@@ -48,8 +55,12 @@ export default function devEngineExtension(pi: ExtensionAPI): void {
 						});
 						return { type: "api_key", key: key.trim() };
 					},
-					async resolve({ ctx, credential }) {
+					async resolve({ ctx, credential }: any) {
+						dbg(
+							`auth.resolve: credential=${credential ? `sí(${credential.type ?? "?"})` : "NO"}`,
+						);
 						if (credential?.key) {
+							dbg("auth.resolve: → stored credential");
 							return {
 								auth: { apiKey: credential.key },
 								source: "stored credential",
@@ -57,15 +68,17 @@ export default function devEngineExtension(pi: ExtensionAPI): void {
 						}
 						const env = await ctx.env(DEVENGINE_API_KEY_ENV);
 						if (env) {
+							dbg(`auth.resolve: → env ${DEVENGINE_API_KEY_ENV}`);
 							return { auth: { apiKey: env }, source: DEVENGINE_API_KEY_ENV };
 						}
+						dbg("auth.resolve: → undefined");
 						return undefined;
 					},
 				},
 			},
-			// Baseline estático (pre-login/offline); el catálogo dinámico lo
-			// refresca createProvider vía fetchModels (merge por id).
-			models: FALLBACK_MODELS,
+			// Baseline VACÍO: catálogo = store restore + GET /models (ver
+			// cabecera). El fetchModels manda el UA explícito del WAF.
+			models: [],
 			fetchModels: (context) => fetchModelsFor(context),
 			api: openAICompletionsApi(),
 		}),
@@ -75,6 +88,8 @@ export default function devEngineExtension(pi: ExtensionAPI): void {
 	// responde "Token de API inválido o revocado" sin decir qué hacer).
 	// Gate por provider: otros providers jamás se tocan. El runner traga
 	// errores de handlers, pero ctx.model puede lanzar en getters → try/catch.
+	// NOTA: el 403 del WAF en GET /models NO pasa por aquí (no es respuesta
+	// de provider) — ese caso se diagnostica en el log dbg de catalog.ts.
 	pi.on("after_provider_response", (event: any, ctx: ExtensionContext) => {
 		try {
 			if ((ctx as any)?.model?.provider !== DEVENGINE_PROVIDER) return;

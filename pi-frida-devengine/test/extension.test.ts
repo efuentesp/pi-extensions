@@ -46,22 +46,11 @@ describe("registro del provider", () => {
 		expect(registeredProvider(pi).id).toBe("frida-devengine");
 	});
 
-	it("getModels() expone el baseline (4 modelos del portal) con baseUrl del gateway", () => {
+	it("getModels() arranca VACÍO (sin baseline: catálogo = store/fetch; el merge por id de createProvider mantendría ids muertos)", () => {
 		const { pi } = makeFakePi();
 		devEngineExtension(pi);
 		const p = registeredProvider(pi);
-		const ids = p
-			.getModels()
-			.map((m: any) => m.id)
-			.sort();
-		expect(ids).toEqual([
-			"gpt-5.4-mini",
-			"gpt-5.6-luna",
-			"gpt-5.6-sol",
-			"gpt-5.6-terra",
-		]);
-		for (const m of p.getModels())
-			expect(m.baseUrl).toBe("https://mywork.softtek.com/apg/devengine");
+		expect(p.getModels()).toEqual([]);
 	});
 
 	it("expone auth api-key con login interactivo y resolve credential→env", async () => {

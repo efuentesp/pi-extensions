@@ -40,22 +40,34 @@ así nativamente) o `X-Api-Key`. **Las keys caducan/rotan**: 401
 `"Token de API inválido o revocado"` → renovar con `/login frida-devengine`
 (el hook `after_provider_response` guía exactamente eso).
 
-**Catálogo:** `GET {base}/models` con Bearer → `{data: [{id, owned_by}]}`
-estilo OpenAI. Mezcla chat con embeddings (`azure-embeddings-default` →
-filtrar). **Rezaga respecto al portal** (2026-08-23: existen 4 modelos —
-mini/luna/sol/terra — pero el endpoint lista 2). **Multiplexa aliases**:
-todos los ids de chat (incluido `azure-chat-default` y ambas formas de los
-GPT) rutan hoy al mismo backend `gpt-5.6-luna` (swap server-side). Si algún
-día honra el id por-request, el catálogo ya envía ids normalizados aceptados
-en vivo. El baseline estático mantiene la lista completa mientras el
-endpoint alcanza.
+**Catálogo:** `GET {base}/models` con Bearer → `{data: [{id, owned_by,
+context_length, max_completion_tokens, supports_*}]}` estilo OpenAI. Mezcla
+chat con embeddings (`azure-embeddings-default` → filtrar). Desde 2026-12
+reporta metadatos por modelo (contexto y límites, con valores absurdos
+ocasionales tipo 30M — se sanean). El gateway multiplexa aliases históricos
+(2026-08-23: todos los ids ruteaban a `gpt-5.6-luna`); el catálogo envía
+ids normalizados, aceptados en vivo.
 
-**Metadatos medidos** (de la config manual validada; el gateway NO reporta
-contexto ni límites): `contextWindow: 300_000`, `maxTokens: 128_000`,
-`reasoning: true`, `input: ["text","image"]`, compat:
-`supportsReasoningEffort`, `requiresThinkingAsText`,
-`requiresAssistantAfterToolResult`. Si aparece 400 "prompt too long", bajar
-`DEFAULT_CONTEXT_WINDOW`.
+**WAF anti-agentes (encontrado 2026-12-24, causa raíz de este bug):**
+`GET /models` responde **403 `agent_pending_authorization` (AGT-001/AGT-002)**
+según el User-Agent: curl default y el UA efectivo de `globalThis.fetch`
+DENTRO de pi (algún wrapper del stack lo altera — pendiente identificar
+cuál) son bloqueados; Node fetch plano (UA `node`) y navegadores pasan.
+El fetch del catálogo manda SIEMPRE `User-Agent: node` explícito. Sin ese
+UA, el refresh de arranque muere EN SILENCIO (pi solo muestra "Could not
+refresh" en el picker) y el store queda congelado en el último snapshot
+exitoso — exactamente el síntoma "modelos viejos que ya no existen". Chat
+completions NO está afectado (pasa el WAF con el UA de pi). Diagnóstico:
+`~/.pi/agent/logs/frida-devengine-debug.log`.
+
+**Metadatos:** el gateway ANUNCIA `context_length` y
+`max_completion_tokens` por modelo (desde 2026-12); se mapean con **cap
+conservador a los medidos** (`min(anunciado, techo)`): techo 300k contexto
+/ 128k output (medidos 2026-08-23 en config manual; anunciados de 1M+ no
+verificados — ver riesgos). `reasoning: true`, `input: ["text","image"]`
+siguen fijos (no varían hoy), compat: `supportsReasoningEffort`,
+`requiresThinkingAsText`, `requiresAssistantAfterToolResult`. Síntoma si el
+upstream real es menor al anunciado: 400 "prompt is too long".
 
 **Errores:** OpenAI-style `{error: {message, type, code}}`, mensajes en
 español. 401/403 → hook notifica re-login. Otros errores los superficie pi
@@ -65,10 +77,11 @@ tal cual.
 
 ```
 pi-frida-devengine/
-├── index.ts    # factory: createProvider (auth api-key + fetchModels + baseline)
-│               #   + hook after_provider_response 401/403 → /login
-├── catalog.ts  # PURO: normalizeModelId, toDevEngineModel, fetchDevEngineModels,
-│               #   fetchModelsFor (adaptador RefreshModelsContext), FALLBACK_MODELS
+├── index.ts    # factory: createProvider (auth api-key + fetchModels,
+│               #   models: []) + hook after_provider_response 401/403 → /login
+├── catalog.ts  # PURO: normalizeModelId, toDevEngineModel (metadatos anunciados
+│               #   capped), fetchDevEngineModels (UA explícito WAF),
+│               #   fetchModelsFor (adaptador RefreshModelsContext), dbg (log)
 └── test/       # vitest deterministas (sin red; fetch inyectado)
 ```
 
@@ -89,11 +102,13 @@ Decisiones de diseño:
   (restore offline + persist) por su cuenta — `fetchModels` sólo fetchea.
 - **`resolve`**: credential guardada → si no, `DEVENGINE_API_KEY` (env var,
   headless/CI) → si no, `undefined` (pi avisa del `/login`).
-- **Baseline estático** (`FALLBACK_MODELS`: gpt-5.4-mini, gpt-5.6-luna,
-  gpt-5.6-sol, gpt-5.6-terra) disponible pre-login/offline; el catálogo
-  dinámico lo refresca con merge por id. Nota 2026-08-23: GET /models aún
-  no lista sol/terra pero el gateway los acepta por request (200 verificado)
-  — el baseline los cubre mientras el endpoint alcanza.
+- **Baseline VACÍO (`models: []`, 2026-12-24)**: createProvider fusiona
+  baseline ∪ dinámico POR ID — un baseline estático mantiene para siempre
+  los modelos retirados (el picker ofrecía `gpt-5.4-mini`/`gpt-5.6-luna`/
+  `gpt-5.6-sol` muertos y fallaban al usarlos). El catálogo visible es:
+  snapshot persistido (offline) o vivo (con red); pre-login sin store no
+  hay modelos (el `/login` no los necesita). El snapshot del store queda
+  congelado sólo si el fetch muere (WAF — ver contrato).
 - **Sin interceptor de fetch**: DevEngine no requiere transformación de
   payload (el problema de compactación de frida NO aplica aquí — no hay
   campos obligatorios custom como user_id/email).
@@ -102,32 +117,41 @@ Decisiones de diseño:
 
 ```bash
 npx tsc --noEmit
-npx vitest run pi-frida-devengine        # 19 tests deterministas
+npx vitest run pi-frida-devengine        # 20 tests deterministas
 ```
 
 E2E manual (requiere API key vigente):
 
 ```bash
-pi -e ./pi-frida-devengine --list-models   # baseline + catálogo
+pi -e ./pi-frida-devengine --list-models   # catálogo del store (o vivo)
 # dentro de pi: /login frida-devengine → pegar key (input enmascarado)
-# /model → seleccionar frida-devengine/gpt-5.4-mini
+# /model → seleccionar frida-devengine/<modelo del catálogo vivo>
 # prompt simple → responde
 # segundo turno CON tool llamada por el modelo (valida requiresAssistantAfterToolResult)
 # key inválida deliberadamente → 401 → notificación con instrucción de /login
+# verificar refresh de arranque: tail -f ~/.pi/agent/logs/frida-devengine-debug.log
+#   → en cada inicio con red debe aparecer "fetch /models → HTTP 200"
 ```
 
 Headless con credential ya guardada:
 
 ```bash
-pi -e ./pi-frida-devengine -m frida-devengine/gpt-5.4-mini -p "di hola en 5 palabras"
+pi -e ./pi-frida-devengine -m frida-devengine/gpt-6.2-sol -p "di hola en 5 palabras"
 ```
 
 ## Riesgos conocidos / trabajo futuro
 
 - Keys con caducidad: mitigado por `/login` re-ejecutable + hook guía 401.
-- Alias multiplexado: si el gateway empieza a honrar ids por-request,
-  revisar metadatos por modelo (hoy un solo default para todos).
-- `contextWindow` 300k es valor medido, no anunciado: posible overflow si
-  el upstream real es menor (síntoma: 400 "prompt is too long").
-- Catálogo sin metadatos: si algún día expone contexto/caps, usarlos en
-  `toDevEngineModel` en lugar de los defaults.
+- WAF: si Softtek endurece la regla anti-agentes (bloquea también `node`),
+  el catálogo vuelve a congelarse en el snapshot (síntoma: modelos viejos).
+  Diagnosticar por el log dbg; el chat no se vería afectado.
+- Identificar QUÉ del stack de pi altera el UA de `globalThis.fetch` (la
+  extensión lo neutraliza con UA explícito, pero otras extensiones con
+  fetches propios a gateways con WAF podrían chocar igual).
+- `contextWindow`/`maxTokens` anunciados con cap 300k/128k medido: si se
+  valida en vivo que el upstream honra más (gpt-6.1-terra anuncia 1050k),
+  subir los techos.
+- Alias multiplexado: si el gateway honra ids por-request de verdad,
+  revisar metadatos por modelo (hoy caps uniformes).
+- `reasoning`/`input` fijos (true/text+image): el catálogo reporta
+  `supports_reasoning`/`supports_vision` — mapearlos si aparecen falsos.

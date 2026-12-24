@@ -13,7 +13,7 @@ key. Guía técnica: [`AGENTS.md`](./AGENTS.md).
 # → se guarda en ~/.pi/agent/auth.json y sirve para TODAS las sesiones
 
 # 2. Seleccionar modelo:
-/model    # Ctrl+P → frida-devengine/gpt-5.4-mini, gpt-5.6-luna, …
+/model    # Ctrl+P → frida-devengine/gpt-6.x-… (catálogo vivo del gateway)
 ```
 
 **Key vencida o rotada** (401 "Token de API inválido o revocado"): la
@@ -26,22 +26,24 @@ con la key nueva y listo.
 
 ## Modelos
 
-Baseline estático siempre disponible (`gpt-5.4-mini`, `gpt-5.6-luna`,
-`gpt-5.6-sol`, `gpt-5.6-terra`, con contexto 300k) + catálogo dinámico
-(`GET /models`) que se refresca automáticamente: los modelos nuevos del
-gateway aparecen solos, con ids normalizados a guiones. Los modelos de
-embeddings se filtran.
+Catálogo **dinámico puro** (`GET /models`, se refresca en cada arranque de
+pi con red): lo que ves es lo que el gateway ofrece HOY — ids normalizados a
+guiones, embeddings filtrados, contexto/límites mapeados de los metadatos
+anunciados (capped a los medidos: 300k/128k). Sin red, pi restaura el último
+snapshot persistido. Los modelos retirados del gateway DESAPARECEN del
+picker (2026-12-24: se eliminó el baseline estático — su merge por id
+mantenía para siempre ids ya retirados, y el picker ofrecía modelos muertos).
 
-> Nota: el gateway rutea hoy todos los ids de chat al mismo backend
-> (`gpt-5.6-luna`), y `GET /models` aún no lista sol/terra (sí aceptados por
-> request); ver AGENTS.md §contrato.
+> El catálogo se congela si el WAF del gateway bloquea el fetch (403
+> `agent_pending_authorization`): el fetch manda User-Agent explícito por
+> eso. Si vuelve a congelarse, mira `~/.pi/agent/logs/frida-devengine-debug.log`.
 
 ## Desarrollo
 
 ```bash
 npm install
 npm run typecheck
-npx vitest run pi-frida-devengine    # 19 tests deterministas (sin red)
+npx vitest run pi-frida-devengine    # 20 tests deterministas (sin red)
 pi -e ./pi-frida-devengine --list-models
 ```
 

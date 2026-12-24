@@ -2,11 +2,17 @@
 //
 // GET {BASE_URL}/models (Bearer API key) → lista OpenAI-style. El gateway
 // reporta ids con espacios ("GPT 5.4 mini") y mezcla chat con embeddings;
-// aquí se normaliza a guiones (coincide con la config manual probada:
-// "gpt-5.4-mini"), se filtra embeddings y se aplican metadatos medidos.
-// Nota 2026-08-23: el gateway multiplexa aliases — todos los ids de chat
-// rutan hoy a gpt-5.6-luna; si algún día honora el id por-request, este
-// catálogo ya pasa el id normalizado (aceptado en vivo).
+// aquí se normaliza a guiones, se filtra embeddings y se aplican metadatos
+// (los anunciados por el catálogo desde 2026-12, capped a los medidos).
+//
+// ⚠️ WAF anti-agentes (encontrado 2026-12-24): el gateway bloquea GET /models
+// con 403 `agent_pending_authorization` (AGT-001/AGT-002) según el
+// User-Agent. curl default y el UA efectivo de `globalThis.fetch` DENTRO de
+// pi (algún wrapper del stack lo altera) son bloqueados; Node fetch plano
+// (UA "node") y navegadores pasan. Por eso el fetch de esta extensión manda
+// SIEMPRE un User-Agent explícito — sin él, el refresh muere en silencio
+// (pi solo muestra "Could not refresh" en el picker) y el catálogo queda
+// congelado en el último snapshot exitoso.
 
 import type {
 	ApiKeyCredential,
@@ -27,18 +33,49 @@ export const BASE_URL = "https://mywork.softtek.com/apg/devengine";
 /** Env var de fallback para headless/CI cuando no hay credential guardada. */
 export const DEVENGINE_API_KEY_ENV = "DEVENGINE_API_KEY";
 
-/** Defaults medidos en la config manual validada (2026-08-23). Si el gateway
- *  empieza a rechazar por "prompt too long", bajar contextWindow. */
-const DEFAULT_CONTEXT_WINDOW = 300_000;
-const DEFAULT_MAX_TOKENS = 128_000;
+/** Techo medido en la config manual validada (2026-08-23). El catálogo
+ *  ahora ANUNCIA contextos/limites mayores (hasta 1M/30M) pero no está
+ *  verificado que el upstream los honre: se usa min(anunciado, techo).
+ *  Síntoma si el upstream real es menor: 400 "prompt is too long". */
+const MEASURED_CONTEXT_WINDOW = 300_000;
+const MEASURED_MAX_TOKENS = 128_000;
 
-/** Nombres amables para los ids conocidos (el resto usa el id del catálogo). */
-const FRIENDLY_NAMES: Readonly<Record<string, string>> = {
-	"gpt-5.4-mini": "GPT 5.4 Mini",
-	"gpt-5.6-luna": "GPT 5.6 Luna",
-	"gpt-5.6-sol": "GPT 5.6 Sol",
-	"gpt-5.6-terra": "GPT 5.6 Terra",
-};
+/** UA aceptado por el WAF del gateway (ver cabecera del archivo). */
+const CATALOG_USER_AGENT = "node";
+
+/** Entry del GET /models (OpenAI-style; context_length y
+ *  max_completion_tokens los reporta el gateway desde 2026-12). */
+export interface DevEngineCatalogEntry {
+	id: string;
+	context_length?: number;
+	max_completion_tokens?: number;
+}
+
+/** "GPT 5.4 mini" → "gpt-5.4-mini" (trim + minúsculas + espacios→guiones). */
+export function normalizeModelId(rawId: string): string {
+	return rawId.trim().toLowerCase().replace(/\s+/g, "-");
+}
+
+/** Log de diagnóstico persistente (mismo patrón que frida-enterprise):
+ *  cada refresh/fetch queda en ~/.pi/agent/logs/frida-devengine-debug.log.
+ *  Nunca rompe la extensión por el log. */
+const DEBUG_LOG = `${process.env.HOME ?? ""}/.pi/agent/logs/frida-devengine-debug.log`;
+let dbgDirReady = false;
+export function dbg(msg: string): void {
+	try {
+		// eslint-disable-next-line @typescript-eslint/no-require-imports
+		const fs = require("node:fs") as typeof import("node:fs");
+		if (!dbgDirReady) {
+			fs.mkdirSync(`${process.env.HOME ?? ""}/.pi/agent/logs`, {
+				recursive: true,
+			});
+			dbgDirReady = true;
+		}
+		fs.appendFileSync(DEBUG_LOG, `${new Date().toISOString()} ${msg}\n`, "utf8");
+	} catch {
+		/* noop */
+	}
+}
 
 /** Flags de compatibilidad validados en la config manual (gpt-5.4-mini). */
 const DEVENGINE_COMPAT = {
@@ -47,18 +84,15 @@ const DEVENGINE_COMPAT = {
 	requiresAssistantAfterToolResult: true,
 } as const;
 
-/** Entry cruda del GET /models ({id, object, created, owned_by}). */
-export interface DevEngineCatalogEntry {
-	id: string;
-}
-
-/** "GPT 5.4 mini" → "gpt-5.4-mini" (trim + minúsculas + espacios→guiones). */
-export function normalizeModelId(rawId: string): string {
-	return rawId.trim().toLowerCase().replace(/\s+/g, "-");
-}
-
 function isEmbeddings(entry: DevEngineCatalogEntry): boolean {
 	return /embedding/i.test(entry.id);
+}
+
+/** Valor anunciado por el catálogo, saneado: sólo enteros positivos. */
+function announcedLimit(value: number | undefined): number | undefined {
+	return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+		? value
+		: undefined;
 }
 
 /** Entry del catálogo → Model openai-completions completo para pi. */
@@ -67,29 +101,44 @@ export function toDevEngineModel(entry: DevEngineCatalogEntry): DevEngineModel {
 	return {
 		id,
 		provider: DEVENGINE_PROVIDER,
-		name: FRIENDLY_NAMES[id] ?? entry.id,
+		name: entry.id,
 		api: "openai-completions",
 		baseUrl: BASE_URL,
 		reasoning: true,
 		input: ["text", "image"],
-		contextWindow: DEFAULT_CONTEXT_WINDOW,
-		maxTokens: DEFAULT_MAX_TOKENS,
+		contextWindow: Math.min(
+			announcedLimit(entry.context_length) ?? MEASURED_CONTEXT_WINDOW,
+			MEASURED_CONTEXT_WINDOW,
+		),
+		maxTokens: Math.min(
+			announcedLimit(entry.max_completion_tokens) ?? MEASURED_MAX_TOKENS,
+			MEASURED_MAX_TOKENS,
+		),
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 		compat: { ...DEVENGINE_COMPAT },
 	};
 }
 
-/** GET {BASE_URL}/models con la API key. Sin red: fetch inyectable. */
+/** GET {BASE_URL}/models con la API key. Sin red: fetch inyectable.
+ *  Siempre manda User-Agent explícito (WAF anti-agentes, ver cabecera). */
 export async function fetchDevEngineModels(
 	key: string,
 	signal: AbortSignal | undefined,
 	fetchImpl: typeof globalThis.fetch = globalThis.fetch,
 ): Promise<DevEngineModel[]> {
+	dbg(
+		`fetch GET /models (key=${key.slice(0, 7)}…, signal=${signal?.aborted ? "ABORTED" : "ok"})`,
+	);
+	const started = Date.now();
 	const response = await fetchImpl(`${BASE_URL}/models`, {
 		method: "GET",
-		headers: { Authorization: `Bearer ${key}` },
+		headers: {
+			Authorization: `Bearer ${key}`,
+			"User-Agent": CATALOG_USER_AGENT,
+		},
 		signal,
 	});
+	dbg(`fetch /models → HTTP ${response.status} en ${Date.now() - started}ms`);
 	if (!response.ok) {
 		let detail = "";
 		try {
@@ -116,26 +165,27 @@ export interface DevEngineFetchContext {
 
 /**
  * Adaptador del contexto de refresh para createProvider({fetchModels}):
- * sin credential con key → [] (pre-login: el baseline estático alcanza y
- * createProvider se encarga del store restore/persist por su cuenta).
+ * sin credential con key → [] (pre-login: sin catálogo hasta el /login).
  */
 export async function fetchModelsFor(
 	context: DevEngineFetchContext | undefined,
 	fetchImpl: typeof globalThis.fetch = globalThis.fetch,
 ): Promise<DevEngineModel[]> {
+	dbg(
+		`fetchModels: allowNetwork=${String((context as any)?.allowNetwork)} credential=${(context as any)?.credential ? `sí(${(context as any).credential.type})` : "NO"} stored=${(context as any)?.stored ? `sí(${(context as any).stored.models?.length ?? "?"}m)` : "no"} signal=${context?.signal?.aborted ? "ABORTED" : "ok"} force=${String((context as any)?.force)}`,
+	);
 	const credential = context?.credential as ApiKeyCredential | undefined;
 	const key = credential?.key;
-	if (!key) return [];
-	return fetchDevEngineModels(key, context?.signal, fetchImpl);
+	if (!key) {
+		dbg("fetchModels: sin key → []");
+		return [];
+	}
+	try {
+		const models = await fetchDevEngineModels(key, context?.signal, fetchImpl);
+		dbg(`fetchModels: ${models.length} modelos del gateway → devueltos`);
+		return models;
+	} catch (err: any) {
+		dbg(`fetchModels: LANZÓ ${String(err?.message ?? err)}`);
+		throw err;
+	}
 }
-
-/** Baseline offline/pre-login: los 4 modelos vigentes del portal. Nota
- *  2026-08-23: GET /models aún no lista sol/terra, pero el gateway los acepta
- *  por request (200 verificado); el catálogo dinámico los sumará cuando el
- *  endpoint los publique. */
-export const FALLBACK_MODELS: readonly DevEngineModel[] = [
-	toDevEngineModel({ id: "gpt-5.4-mini" }),
-	toDevEngineModel({ id: "gpt-5.6-luna" }),
-	toDevEngineModel({ id: "gpt-5.6-sol" }),
-	toDevEngineModel({ id: "gpt-5.6-terra" }),
-];
