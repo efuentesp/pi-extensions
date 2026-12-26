@@ -49,6 +49,19 @@ ocasionales tipo 30M — se sanean). El gateway **honra el id por-request**
 históricamente 2026-08-23 multiplexaba todos los ids a `gpt-5.6-luna`);
 el catálogo envía ids normalizados, aceptados en vivo.
 
+**Emulador Anthropic (segunda superficie, 2026-12-25):** el gateway expone
+claude-* vía `/apg/v1/messages` (x-api-key + anthropic-version), INVISIBLE
+en el catálogo OpenAI — y pidido por /chat/completions se rutea
+silenciosamente a gpt-6-luna. El provider es MIXTO: mapa de apis
+(openai-completions + anthropic-messages) y fetchModels fusiona ambos
+catálogos (GET /devengine/models + GET /apg/v1/models), misma credential,
+un solo /login; si una superficie falla, el refresh devuelve la otra.
+⚠️ El "claude-sonnet-5-5" del emulador NO es Anthropic real: el backend se
+auto-identifica como ChatGPT/GPT-5.4 — el emulador es fachada de protocolo
+sobre la flota GPT de DevEngine. Su /v1/models no anuncia metadatos →
+defaults de familia (200k contexto). claude-opus-5-5 listado pero no
+permitido para proyecto 98.
+
 **WAF anti-agentes (encontrado 2026-12-24, causa raíz de este bug):**
 el gateway bloquea según el User-Agent con **403 `agent_pending_authorization`
 (AGT-001/AGT-002)**, tanto en `GET /models` como en `POST /chat/completions`:
