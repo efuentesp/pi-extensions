@@ -27,10 +27,12 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import {
+	anthropicMessagesApi,
 	createProvider,
 	openAICompletionsApi,
 } from "@earendil-works/pi-ai/compat";
 import {
+	ANTHROPIC_BASE_URL,
 	BASE_URL,
 	DEVENGINE_API_KEY_ENV,
 	DEVENGINE_PROVIDER,
@@ -39,6 +41,10 @@ import {
 } from "./catalog";
 
 export default function devEngineExtension(pi: ExtensionAPI): void {
+	// Provider MIXTO: los modelos declaran su api (gpt-6.x →
+	// "openai-completions" contra /devengine; claude-* → "anthropic-messages"
+	// contra el emulador /apg) y el mapa de APIs despacha por modelo. Ambas
+	// superficies comparten la MISMA credential api_key (un solo /login).
 	pi.registerProvider(
 		createProvider({
 			id: DEVENGINE_PROVIDER,
@@ -76,11 +82,15 @@ export default function devEngineExtension(pi: ExtensionAPI): void {
 					},
 				},
 			},
-			// Baseline VACÍO: catálogo = store restore + GET /models (ver
-			// cabecera). El fetchModels manda el UA explícito del WAF.
+			// Baseline VACÍO: catálogo = store restore + GET de ambas
+			// superficies (ver cabecera). El fetchModels manda el UA explícito
+			// del WAF.
 			models: [],
 			fetchModels: (context) => fetchModelsFor(context),
-			api: openAICompletionsApi(),
+			api: {
+				"openai-completions": openAICompletionsApi(),
+				"anthropic-messages": anthropicMessagesApi(),
+			},
 		}),
 	);
 

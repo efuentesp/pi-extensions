@@ -1,19 +1,27 @@
 // Catálogo de modelos Softtek DevEngine.
 //
-// GET {BASE_URL}/models (Bearer API key) → lista OpenAI-style. El gateway
-// reporta ids con espacios ("GPT 5.4 mini") y mezcla chat con embeddings;
-// aquí se normaliza a guiones, se filtra embeddings y se aplican metadatos
-// (los anunciados por el catálogo desde 2026-12, capped a los medidos).
+// DOS superficies del mismo gateway, un solo provider:
+// - OpenAI-compatible:  {BASE_URL}       (/devengine/models, /devengine/chat/completions)
+//   → familia gpt-6.x / azure-chat (api "openai-completions")
+// - Emulador Anthropic: {ANTHROPIC_BASE_URL} (/v1/models, /v1/messages)
+//   → familia claude (api "anthropic-messages"; el SDK de pi-ai appendea
+//     /v1/messages al baseUrl, mismo patrón que Claude Code)
+//
+// El gateway reporta ids con espacios ("GPT 5.4 mini") y mezcla chat con
+// embeddings; aquí se normaliza a guiones, se filtra embeddings y se
+// aplican metadatos (anunciados capped a los medidos / verificados por
+// sonda / default de familia claude).
 //
 // ⚠️ WAF anti-agentes (encontrado 2026-12-24): el gateway bloquea según el
-// User-Agent con 403 `agent_pending_authorization` (AGT-001/AGT-002), tanto
-// en GET /models como en POST /chat/completions: curl default, el UA de pi
-// en chat ("pi (darwin …)") y el UA efectivo de `globalThis.fetch` DENTRO
-// de pi (algún wrapper del stack lo altera) son bloqueados; Node fetch plano
-// (UA "node") y navegadores pasan. La extensión manda SIEMPRE UA "node": en
-// el fetch del catálogo y en model.headers de cada modelo (el adapter pisa
-// el UA default). Sin él, el refresh muere en silencio y cada prompt recibe
-// 403.
+// User-Agent con 403 `agent_pending_authorization` (AGT-001/AGT-002), en
+// AMBAS superficies: curl default, el UA de pi en chat ("pi (darwin …)") y
+// el UA efectivo de `globalThis.fetch` DENTRO de pi (algún wrapper del
+// stack lo altera) son bloqueados; Node fetch plano (UA "node") y
+// navegadores pasan (verificado también contra /v1/messages con el UA del
+// AI SDK 2026-12-25). La extensión manda SIEMPRE UA "node": en los fetch
+// de catálogo y en model.headers de cada modelo (los adapters de pi-ai
+// dejan que model.headers pise su UA default). Sin él, el refresh muere
+// en silencio y cada prompt recibe 403.
 
 import type {
 	ApiKeyCredential,
@@ -21,57 +29,53 @@ import type {
 	Model,
 } from "@earendil-works/pi-ai";
 
-type DevEngineModel = Model<"openai-completions">;
+type DevEngineOpenAIModel = Model<"openai-completions">;
+type DevEngineClaudeModel = Model<"anthropic-messages">;
+export type DevEngineModel = DevEngineOpenAIModel | DevEngineClaudeModel;
 
 /** Id del provider: alineado al nombre de la extensión (`/login
  *  frida-devengine`). Renombrado desde "softtek-devengine" 2026-08-23; ver
  *  AGENTS.md regla 1 para migrar setups manuales previos. */
 export const DEVENGINE_PROVIDER = "frida-devengine";
 
-/** Raíz del gateway, SIN /v1 (openai-completions ya concatena su path). */
+/** Raíz del gateway OpenAI-compatible, SIN /v1 (el api concatena su path). */
 export const BASE_URL = "https://mywork.softtek.com/apg/devengine";
+
+/** Raíz del emulador Anthropic: el api anthropic-messages de pi-ai
+ *  (SDK oficial) appendea /v1/messages — la ruta verificada en vivo. */
+export const ANTHROPIC_BASE_URL = "https://mywork.softtek.com/apg";
 
 /** Env var de fallback para headless/CI cuando no hay credential guardada. */
 export const DEVENGINE_API_KEY_ENV = "DEVENGINE_API_KEY";
 
-/** Contextos VERIFICADOS POR SONDA (2026-12-24, key proyecto 98): el
- *  catálogo del gateway anuncia valores que NO son confiables en ninguna
- *  dirección — gpt-6.1-sol anuncia 128k pero aceptó 900,012 tokens de
- *  prompt en vivo (990,012 ya rechazado → techo ~1M con overhead reservado).
- *  Estos ids pisan anuncio Y cap; re-verificar por sonda si el gateway
- *  corrige su catálogo. Receta de sonda: filler ('a ' × N, ~1 token por
- *  repetición) + max_tokens >= 20 (con max_tokens: 5 el upstream rechaza
- *  por "parámetros inválidos" sin que sea tema de contexto) + UA node;
- *  el usage.prompt_tokens de la respuesta confirma la cuenta. */
-const VERIFIED_CONTEXT_OVERRIDES: Readonly<Record<string, number>> = {
-	"gpt-6.1-sol": 900_000, // aceptado en vivo 900,012; 990,012 rechazado
-};
+/** Contexto default para los modelos claude del emulador: su /v1/models
+ *  NO anuncia metadatos. 200k = estándar de la familia claude-sonnet,
+ *  NO verificado por sonda (sondéar y mover a VERIFIED_CONTEXT_OVERRIDES
+ *  cuando se necesite precisión). */
+const CLAUDE_CONTEXT_WINDOW = 200_000;
 
-/** Techo medido en la config manual validada (2026-08-23). El catálogo
- *  ahora ANUNCIA contextos/limites mayores (hasta 1M/30M) pero no está
- *  verificado que el upstream los honre: se usa min(anunciado, techo).
- *  Síntoma si el upstream real es menor: 400 "prompt is too long". */
-const MEASURED_CONTEXT_WINDOW = 300_000;
-const MEASURED_MAX_TOKENS = 128_000;
-
-/** UA que el WAF del gateway acepta (ver cabecera): se manda explícito
- *  en el fetch del catálogo Y en los headers de cada modelo — el adapter
- *  openai-completions construye `{"User-Agent": <UA de pi>, ...model.headers}`
- *  y model.headers PISA el default, así las completions de chat pasan el
- *  WAF igual que el catálogo (sin esto: 403 en cada prompt). */
+/** UA que el WAF del gateway acepta (ver cabecera): explícito en los
+ *  fetch de catálogo Y en los headers de cada modelo — los adapters de
+ *  pi-ai dejan que model.headers pise su UA default ("pi (darwin …)"),
+ *  así catálogo y chat pasan el WAF igual (sin esto: 403 en cada prompt). */
 const GATEWAY_USER_AGENT = "node";
 
-/** Entry del GET /models (OpenAI-style; context_length y
- *  max_completion_tokens los reporta el gateway desde 2026-12). */
+/** Flags de compatibilidad validados en la config manual (gpt-5.4-mini) —
+ *  SOLO lado OpenAI; el emulador Anthropic usa los defaults de pi-ai
+ *  (AnthropicMessagesCompat) — con tools sin verificar contra el emulador
+ *  (la prueba con prompt simple pasó; ajustar si rechaza cache_control). */
+const DEVENGINE_COMPAT = {
+	supportsReasoningEffort: true,
+	requiresThinkingAsText: true,
+	requiresAssistantAfterToolResult: true,
+} as const;
+
+/** Entry del GET /models OpenAI (context_length y max_completion_tokens
+ *  los reporta el gateway desde 2026-12). */
 export interface DevEngineCatalogEntry {
 	id: string;
 	context_length?: number;
 	max_completion_tokens?: number;
-}
-
-/** "GPT 5.4 mini" → "gpt-5.4-mini" (trim + minúsculas + espacios→guiones). */
-export function normalizeModelId(rawId: string): string {
-	return rawId.trim().toLowerCase().replace(/\s+/g, "-");
 }
 
 /** Log de diagnóstico persistente (mismo patrón que frida-enterprise):
@@ -95,14 +99,12 @@ export function dbg(msg: string): void {
 	}
 }
 
-/** Flags de compatibilidad validados en la config manual (gpt-5.4-mini). */
-const DEVENGINE_COMPAT = {
-	supportsReasoningEffort: true,
-	requiresThinkingAsText: true,
-	requiresAssistantAfterToolResult: true,
-} as const;
+/** "GPT 5.4 mini" → "gpt-5.4-mini" (trim + minúsculas + espacios→guiones). */
+export function normalizeModelId(rawId: string): string {
+	return rawId.trim().toLowerCase().replace(/\s+/g, "-");
+}
 
-function isEmbeddings(entry: DevEngineCatalogEntry): boolean {
+function isEmbeddings(entry: { id: string }): boolean {
 	return /embedding/i.test(entry.id);
 }
 
@@ -113,8 +115,28 @@ function announcedLimit(value: number | undefined): number | undefined {
 		: undefined;
 }
 
-/** Entry del catálogo → Model openai-completions completo para pi. */
-export function toDevEngineModel(entry: DevEngineCatalogEntry): DevEngineModel {
+/** Contextos VERIFICADOS POR SONDA (2026-12-24, key proyecto 98): el
+ *  catálogo del gateway anuncia valores que NO son confiables en ninguna
+ *  dirección — gpt-6.1-sol anuncia 128k pero aceptó 900,012 tokens de
+ *  prompt en vivo (990,012 ya rechazado → techo ~1M con overhead reservado).
+ *  Estos ids pisan anuncio Y cap; re-verificar por sonda si el gateway
+ *  corrige su catálogo. Receta de sonda: filler ('a ' × N, ~1 token por
+ *  repetición) + max_tokens >= 20 (con max_tokens: 5 el upstream rechaza
+ *  por "parámetros inválidos" sin que sea tema de contexto) + UA node;
+ *  el usage.prompt_tokens de la respuesta confirma la cuenta. */
+const VERIFIED_CONTEXT_OVERRIDES: Readonly<Record<string, number>> = {
+	"gpt-6.1-sol": 900_000, // aceptado en vivo 900,012; 990,012 rechazado
+};
+
+/** Techo medido en la config manual validada (2026-08-23). El catálogo
+ *  ahora ANUNCIA contextos/limites mayores (hasta 1M/30M) pero no está
+ *  verificado que el upstream los honre: se usa min(anunciado, techo).
+ *  Síntoma si el upstream real es menor: 400 "prompt is too long". */
+const MEASURED_CONTEXT_WINDOW = 300_000;
+const MEASURED_MAX_TOKENS = 128_000;
+
+/** Entry del catálogo OpenAI → Model (api openai-completions). */
+export function toDevEngineModel(entry: DevEngineCatalogEntry): DevEngineOpenAIModel {
 	const id = normalizeModelId(entry.id);
 	return {
 		id,
@@ -142,13 +164,36 @@ export function toDevEngineModel(entry: DevEngineCatalogEntry): DevEngineModel {
 	};
 }
 
+/** Entry del catálogo del emulador Anthropic → Model (api
+ *  anthropic-messages). Su /v1/models no anuncia metadatos → defaults de
+ *  familia claude, no verificados. */
+export function toDevEngineClaudeModel(
+	entry: DevEngineCatalogEntry,
+): DevEngineClaudeModel {
+	const id = normalizeModelId(entry.id);
+	return {
+		id,
+		provider: DEVENGINE_PROVIDER,
+		name: entry.id,
+		api: "anthropic-messages",
+		baseUrl: ANTHROPIC_BASE_URL,
+		headers: { "User-Agent": GATEWAY_USER_AGENT },
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: CLAUDE_CONTEXT_WINDOW,
+		maxTokens: MEASURED_MAX_TOKENS,
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		// compat: defaults de AnthropicMessagesCompat — sin overrides
+	};
+}
+
 /** GET {BASE_URL}/models con la API key. Sin red: fetch inyectable.
  *  Siempre manda User-Agent explícito (WAF anti-agentes, ver cabecera). */
 export async function fetchDevEngineModels(
 	key: string,
 	signal: AbortSignal | undefined,
 	fetchImpl: typeof globalThis.fetch = globalThis.fetch,
-): Promise<DevEngineModel[]> {
+): Promise<DevEngineOpenAIModel[]> {
 	dbg(
 		`fetch GET /models (key=${key.slice(0, 7)}…, signal=${signal?.aborted ? "ABORTED" : "ok"})`,
 	);
@@ -179,6 +224,48 @@ export async function fetchDevEngineModels(
 	return entries.filter((entry) => !isEmbeddings(entry)).map(toDevEngineModel);
 }
 
+/** GET {ANTHROPIC_BASE_URL}/v1/models del emulador (x-api-key +
+ *  anthropic-version). Familia claude; sin metadatos anunciados. */
+export async function fetchDevEngineClaudeModels(
+	key: string,
+	signal: AbortSignal | undefined,
+	fetchImpl: typeof globalThis.fetch = globalThis.fetch,
+): Promise<DevEngineClaudeModel[]> {
+	dbg(
+		`fetch GET /v1/models emulador (key=${key.slice(0, 7)}…, signal=${signal?.aborted ? "ABORTED" : "ok"})`,
+	);
+	const started = Date.now();
+	const response = await fetchImpl(`${ANTHROPIC_BASE_URL}/v1/models`, {
+		method: "GET",
+		headers: {
+			"x-api-key": key,
+			"anthropic-version": "2023-06-01",
+			"User-Agent": GATEWAY_USER_AGENT,
+		},
+		signal,
+	});
+	dbg(
+		`fetch /v1/models emulador → HTTP ${response.status} en ${Date.now() - started}ms`,
+	);
+	if (!response.ok) {
+		let detail = "";
+		try {
+			const body = (await response.json()) as {
+				error?: { message?: string };
+			};
+			detail = body?.error?.message ? `: ${body.error.message}` : "";
+		} catch {
+			/* body no-JSON → sólo status */
+		}
+		throw new Error(
+			`DevEngine emulador /v1/models HTTP ${response.status}${detail}`,
+		);
+	}
+	const body = (await response.json()) as { data?: DevEngineCatalogEntry[] };
+	const entries = Array.isArray(body?.data) ? body.data : [];
+	return entries.filter((entry) => !isEmbeddings(entry)).map(toDevEngineClaudeModel);
+}
+
 /** Subconjunto estructural de RefreshModelsContext que necesita el fetch
  *  (ambos opcionales: llamado pre-login o sin abort). */
 export interface DevEngineFetchContext {
@@ -188,7 +275,10 @@ export interface DevEngineFetchContext {
 
 /**
  * Adaptador del contexto de refresh para createProvider({fetchModels}):
- * sin credential con key → [] (pre-login: sin catálogo hasta el /login).
+ * trae AMBOS catálogos (OpenAI + emulador Anthropic) y los fusiona.
+ * Resiliente: si una superficie falla, devuelve la otra (dbg registra el
+ * fallo); sólo lanza si AMBAS fallan. Sin credential con key → []
+ * (pre-login: sin catálogo hasta el /login).
  */
 export async function fetchModelsFor(
 	context: DevEngineFetchContext | undefined,
@@ -203,12 +293,26 @@ export async function fetchModelsFor(
 		dbg("fetchModels: sin key → []");
 		return [];
 	}
-	try {
-		const models = await fetchDevEngineModels(key, context?.signal, fetchImpl);
-		dbg(`fetchModels: ${models.length} modelos del gateway → devueltos`);
-		return models;
-	} catch (err: any) {
-		dbg(`fetchModels: LANZÓ ${String(err?.message ?? err)}`);
-		throw err;
+	const results = await Promise.allSettled([
+		fetchDevEngineModels(key, context?.signal, fetchImpl),
+		fetchDevEngineClaudeModels(key, context?.signal, fetchImpl),
+	]);
+	const models: DevEngineModel[] = [];
+	if (results[0].status === "fulfilled") {
+		models.push(...results[0].value);
+	} else {
+		dbg(`fetchModels: catálogo OpenAI FALLÓ → ${String(results[0].reason?.message ?? results[0].reason)}`);
 	}
+	if (results[1].status === "fulfilled") {
+		models.push(...results[1].value);
+	} else {
+		dbg(`fetchModels: catálogo emulador FALLÓ → ${String(results[1].reason?.message ?? results[1].reason)}`);
+	}
+	if (models.length === 0) {
+		const first = results[0].status === "rejected" ? results[0].reason : results[1].status === "rejected" ? results[1].reason : new Error("catálogos vacíos");
+		dbg(`fetchModels: LANZÓ (ambas superficies fallaron) ${String(first?.message ?? first)}`);
+		throw first;
+	}
+	dbg(`fetchModels: ${models.length} modelos fusionados → devueltos`);
+	return models;
 }

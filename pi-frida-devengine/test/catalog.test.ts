@@ -6,10 +6,13 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	ANTHROPIC_BASE_URL,
 	BASE_URL,
+	fetchDevEngineClaudeModels,
 	fetchDevEngineModels,
 	fetchModelsFor,
 	normalizeModelId,
+	toDevEngineClaudeModel,
 	toDevEngineModel,
 } from "../catalog";
 
@@ -39,6 +42,17 @@ const fetchOk = (body: unknown) =>
 		json: async () => body,
 		init,
 	})) as any;
+
+/** fetch que enruta por URL: catálogo OpenAI y emulador Anthropic. */
+const fetchBoth = (openaiBody: unknown, emulatorBody: unknown) =>
+	(async (url: any, init: any) => {
+		const u = String(url);
+		if (u.includes("/devengine/models"))
+			return { ok: true, status: 200, json: async () => openaiBody, init };
+		if (u.includes("/v1/models"))
+			return { ok: true, status: 200, json: async () => emulatorBody, init };
+		throw new Error(`URL inesperada: ${u}`);
+	}) as any;
 
 /** fetch que siempre falla con el status dado (401/403/500 del gateway). */
 const fetchStatus = (status: number, body: unknown = {}) =>
@@ -117,6 +131,21 @@ describe("toDevEngineModel", () => {
 	});
 });
 
+describe("toDevEngineClaudeModel (emulador Anthropic)", () => {
+	it("mapea entry del emulador a Model anthropic-messages con UA explícito", () => {
+		const m = toDevEngineClaudeModel({ id: "claude-sonnet-5-5" });
+		expect(m.id).toBe("claude-sonnet-5-5");
+		expect(m.provider).toBe("frida-devengine");
+		expect(m.api).toBe("anthropic-messages");
+		expect(m.baseUrl).toBe(ANTHROPIC_BASE_URL);
+		expect(m.headers).toEqual({ "User-Agent": "node" });
+		expect(m.reasoning).toBe(true);
+		expect(m.input).toEqual(["text", "image"]);
+		expect(m.contextWindow).toBe(200_000); // default familia claude (sin anuncio)
+		expect(m.maxTokens).toBe(128_000);
+	});
+});
+
 describe("fetchDevEngineModels", () => {
 	it("GET {BASE_URL}/models con Bearer, UA explícito y signal; filtra embeddings", async () => {
 		let seenUrl = "";
@@ -192,6 +221,35 @@ describe("fetchModelsFor (adaptador de RefreshModelsContext)", () => {
 			fetchOk(REAL_CATALOG) as any,
 		);
 		expect(models.map((m) => m.id)).toContain("gpt-6.1-terra");
+	});
+
+	it("fusiona AMBAS superficies: OpenAI (gpt) + emulador Anthropic (claude)", async () => {
+		const models = await fetchModelsFor(
+			{ credential: { type: "api_key", key: "mwr-sk-x" } },
+			fetchBoth(REAL_CATALOG, {
+				object: "list",
+				data: [
+					{ id: "claude-sonnet-5-5", object: "model", owned_by: "azure" },
+				],
+			}) as any,
+		);
+		const byId = Object.fromEntries(models.map((m) => [m.id, m]));
+		expect(byId["gpt-6.1-terra"]?.api).toBe("openai-completions");
+		expect(byId["claude-sonnet-5-5"]?.api).toBe("anthropic-messages");
+	});
+
+	it("resiliente: si el emulador falla, devuelve el catálogo OpenAI igual", async () => {
+		const models = await fetchModelsFor(
+			{ credential: { type: "api_key", key: "mwr-sk-x" } },
+			(async (url: any) => {
+				const u = String(url);
+				if (u.includes("/devengine/models"))
+					return { ok: true, status: 200, json: async () => REAL_CATALOG };
+				return { ok: false, status: 403, json: async () => ({}) };
+			}) as any,
+		);
+		expect(models.map((m) => m.id)).toContain("gpt-6.1-terra");
+		expect(models.some((m) => m.api === "anthropic-messages")).toBe(false);
 	});
 
 	it("credential sin key → []", async () => {
