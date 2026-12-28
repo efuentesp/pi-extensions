@@ -82,7 +82,7 @@ describe("toDevEngineModel", () => {
 		expect(m.headers).toEqual({ "User-Agent": "node" });
 		expect(m.reasoning).toBe(true);
 		expect(m.input).toEqual(["text", "image"]);
-		expect(m.contextWindow).toBe(300_000); // sin anuncio → techo medido
+		expect(m.contextWindow).toBe(900_000); // override provisional, no medido
 		expect(m.maxTokens).toBe(128_000);
 		expect(m.cost).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
 		expect(m.compat).toMatchObject({
@@ -98,6 +98,10 @@ describe("toDevEngineModel", () => {
 			context_length: 128000,
 		});
 		expect(m.contextWindow).toBe(900_000);
+	});
+
+	it("aplica el override PROVISIONAL de gpt-6.2-sol sobre el anuncio de 128k", () => {
+		expect(toDevEngineModel({ id: "gpt-6.2-sol", context_length: 128000 }).contextWindow).toBe(900_000);
 	});
 
 	it("usa el contexto anunciado cuando es MENOR que el techo medido", () => {

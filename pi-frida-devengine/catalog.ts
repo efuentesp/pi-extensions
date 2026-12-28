@@ -133,6 +133,14 @@ const VERIFIED_CONTEXT_OVERRIDES: Readonly<Record<string, number>> = {
 	"gpt-6.1-sol": 900_000, // aceptado en vivo 900,012; 990,012 rechazado
 };
 
+/** Override solicitado por el operador, NO verificado con el servidor.
+ *  gpt-6.2-sol: 900k provisional para igualar 6.1; la key del proyecto 98
+ *  recibe model_not_found incluso con un prompt mínimo. No implica soporte
+ *  real de 900k ni concede permisos. Validar tras habilitar el modelo. */
+const PROVISIONAL_CONTEXT_OVERRIDES: Readonly<Record<string, number>> = {
+	"gpt-6.2-sol": 900_000,
+};
+
 /** Techo medido en la config manual validada (2026-08-23). El catálogo
  *  ahora ANUNCIA contextos/limites mayores (hasta 1M/30M) pero no está
  *  verificado que el upstream los honre: se usa min(anunciado, techo).
@@ -156,6 +164,7 @@ export function toDevEngineModel(entry: DevEngineCatalogEntry): DevEngineOpenAIM
 		input: ["text", "image"],
 		contextWindow:
 			VERIFIED_CONTEXT_OVERRIDES[id] ??
+			PROVISIONAL_CONTEXT_OVERRIDES[id] ??
 			Math.min(
 				announcedLimit(entry.context_length) ?? MEASURED_CONTEXT_WINDOW,
 				MEASURED_CONTEXT_WINDOW,

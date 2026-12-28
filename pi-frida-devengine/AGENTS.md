@@ -89,6 +89,9 @@ completions NO está afectado por nada más. Diagnóstico:
 NINGUNA dirección** (gpt-6.1-sol anuncia 128k pero aceptó 900,012 tokens
 en vivo). Política: `VERIFIED_CONTEXT_OVERRIDES` (contextos verificados
 por sonda, pisan anuncio y cap — hoy `gpt-6.1-sol: 900k`) ??
+`PROVISIONAL_CONTEXT_OVERRIDES` (override explícito del operador, NO
+verificado: `gpt-6.2-sol: 900k`, su key del proyecto 98 recibe
+`model_not_found` incluso con prompt mínimo; validar tras habilitarlo) ??
 `min(anunciado, techo medido 300k)` / 128k output (medidos 2026-08-23 en
 config manual; esa medición era del routing multiplexado viejo — ver
 riesgos). `reasoning: true`, `input: ["text","image"]` fijos, compat:
