@@ -141,7 +141,7 @@ describe("toDevEngineClaudeModel (emulador Anthropic)", () => {
 		expect(m.headers).toEqual({ "User-Agent": "node" });
 		expect(m.reasoning).toBe(true);
 		expect(m.input).toEqual(["text", "image"]);
-		expect(m.contextWindow).toBe(200_000); // default familia claude (sin anuncio)
+		expect(m.contextWindow).toBe(500_000); // verificado por sonda 2026-12-25
 		expect(m.maxTokens).toBe(128_000);
 	});
 });

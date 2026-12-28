@@ -48,11 +48,16 @@ export const ANTHROPIC_BASE_URL = "https://mywork.softtek.com/apg";
 /** Env var de fallback para headless/CI cuando no hay credential guardada. */
 export const DEVENGINE_API_KEY_ENV = "DEVENGINE_API_KEY";
 
-/** Contexto default para los modelos claude del emulador: su /v1/models
- *  NO anuncia metadatos. 200k = estándar de la familia claude-sonnet,
- *  NO verificado por sonda (sondéar y mover a VERIFIED_CONTEXT_OVERRIDES
- *  cuando se necesite precisión). */
-const CLAUDE_CONTEXT_WINDOW = 200_000;
+/** Contexto de los modelos claude del emulador: VERIFICADO POR SONDA
+ *  (2026-12-25, key proyecto 98) — 500,030 tokens aceptados (3 mensajes de
+ *  ~586KB); 900k colgado >4min sin respuesta. El emulador tiene además un
+ *  tope de tamaño POR MENSAJE (~800-900KB de content; mensaje de 976KB →
+ *  400 "content excede el tamaño máximo permitido", pero 2×488KB en mensajes
+ *  separados pasan) — irrelevante para sesiones pi normales (mensajes
+ *  chicos). El techo de tokens por mensaje denso queda limitado por ese
+ *  cap; el TOTAL de la conversación no. Sondéar de nuevo si DevEngine
+ *  corrige su /v1/models (hoy no anuncia metadatos). */
+const CLAUDE_CONTEXT_WINDOW = 500_000;
 
 /** UA que el WAF del gateway acepta (ver cabecera): explícito en los
  *  fetch de catálogo Y en los headers de cada modelo — los adapters de

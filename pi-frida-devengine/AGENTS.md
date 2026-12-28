@@ -59,7 +59,11 @@ un solo /login; si una superficie falla, el refresh devuelve la otra.
 ⚠️ El "claude-sonnet-5-5" del emulador NO es Anthropic real: el backend se
 auto-identifica como ChatGPT/GPT-5.4 — el emulador es fachada de protocolo
 sobre la flota GPT de DevEngine. Su /v1/models no anuncia metadatos →
-defaults de familia (200k contexto). claude-opus-5-5 listado pero no
+contexto verificado por sonda 2026-12-25: **500,030 tokens aceptados**
+(3 mensajes de ~586KB); 900k colgado >4min. ⚠️ Tope de tamaño POR
+MENSAJE ~800-900KB ("content excede el tamaño máximo permitido" — un
+mensaje de 976KB falla pero 2×488KB en mensajes separados pasan;
+irrelevante para sesiones pi normales). claude-opus-5-5 listado pero no
 permitido para proyecto 98.
 
 **WAF anti-agentes (encontrado 2026-12-24, causa raíz de este bug):**
